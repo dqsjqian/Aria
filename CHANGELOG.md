@@ -16,6 +16,12 @@ All notable changes to **aria** are documented here.
 
 ## Unreleased
 
+## 3.4.1 — 2026-11-30
+
+- Update the HTTP adapter's dependency lock to Mira 1.4.0 and OpenSSL 4.1.0,
+  and use ForgeRecipes 0.1.11 for the dependency build. The public API and
+  compiled ABI (2) are unchanged.
+
 ## 3.4.0 — 2026-11-25
 
 - The HTTP adapter now builds against the Mira 1.3.0 release. The compiled
