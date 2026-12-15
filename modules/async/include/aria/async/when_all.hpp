@@ -409,7 +409,7 @@ public:
         if (v.index() == 2) {
             r.error = std::get<2>(v);
         } else if constexpr (!std::is_void_v<T>) {
-            if (v.index() == 1) r.value = std::get<1>(std::move(v));
+            if (v.index() == 1) r.value.emplace(std::get<1>(std::move(v)));
         }
         return r;
     }
@@ -486,7 +486,7 @@ public:
         if (v.index() == 2) {
             r.error = std::get<2>(v);
         } else if constexpr (!std::is_void_v<T>) {
-            if (v.index() == 1) r.value = std::get<1>(std::move(v));
+            if (v.index() == 1) r.value.emplace(std::get<1>(std::move(v)));
         }
         return r;
     }

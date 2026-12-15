@@ -48,15 +48,18 @@ struct SimpleDispatcher::Impl {
     std::priority_queue<DelayedItem> delayed;
     const std::thread::id owner = std::this_thread::get_id();
     bool closed = false;
+    bool prefer_timer = false;
 
-    // Called under mutex. No allocation or user-code invocation.
+    // Alternate when both queues have ready work, preserving FIFO within each.
     std::function<void()> take_ready() {
-        if (!queue.empty()) {
+        if (!queue.empty() && (!prefer_timer || delayed.empty() || delayed.top().ready_at > Clock::now())) {
+            prefer_timer = true;
             auto fn = std::move(queue.front());
             queue.pop();
             return fn;
         }
         if (!delayed.empty() && delayed.top().ready_at <= Clock::now()) {
+            prefer_timer = false;
             auto fn = std::move(delayed.top().fn);
             delayed.pop();
             return fn;

@@ -16,6 +16,13 @@ All notable changes to **aria** are documented here.
 
 ## Unreleased
 
+## 3.4.2 — 2026-12-15
+
+- Use Mira 1.5.0 for the HTTP adapter. The compiled Aria ABI stays at 2.
+- Fix partial child lifecycle transitions and transient valid notifications during asynchronous validation. Clarify subscription lifetime.
+- Restore distinct projections after moves, ignore null list inputs, optimize single forward displacements, and service due timers under continuous posts.
+- Allow move-constructible, non-assignable results in both `when_any` variants.
+
 ## 3.4.1 — 2026-11-30
 
 - Update the HTTP adapter's dependency lock to Mira 1.4.0 and OpenSSL 4.1.0,

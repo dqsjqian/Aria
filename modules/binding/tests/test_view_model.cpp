@@ -17,6 +17,65 @@ public:
 };
 }  // namespace
 
+TEST_CASE("ViewModel: failed child transitions are reversible and retryable") {
+    struct Failing : ViewModel {
+        bool fail = true;
+        void on_activate() override { if (fail) throw std::runtime_error("activate"); }
+        void on_deactivate() override { if (fail) throw std::runtime_error("deactivate"); }
+    };
+    ViewModel parent;
+    auto first = std::make_shared<HomeVM>();
+    auto second = std::make_shared<Failing>();
+    auto last = std::make_shared<HomeVM>();
+    parent.add_child(first);
+    parent.add_child(second);
+    parent.add_child(last);
+    CHECK_THROWS_AS(parent.activate(), std::runtime_error);
+    CHECK_FALSE(parent.is_active().get());
+    CHECK_FALSE(first->is_active().get());
+    second->fail = false;
+    parent.activate();
+    REQUIRE(last->is_active().get());
+    second->fail = true;
+    CHECK_THROWS_AS(parent.deactivate(), std::runtime_error);
+    CHECK(first->is_active().get());
+    CHECK(parent.is_active().get());
+    second->fail = false;
+    parent.deactivate();
+    CHECK_FALSE(last->is_active().get());
+}
+
+TEST_CASE("ViewModel: rollback preserves a shared grandchild's initial state") {
+    struct Fault : ViewModel {
+        bool fail = true;
+        void on_activate() override { if (fail) throw std::runtime_error("activate"); }
+        void on_deactivate() override { if (fail) throw std::runtime_error("deactivate"); }
+    };
+    ViewModel external, parent;
+    auto shared = std::make_shared<HomeVM>();
+    auto branch = std::make_shared<HomeVM>();
+    auto fault = std::make_shared<Fault>();
+    external.add_child(shared);
+    external.activate();
+    branch->add_child(shared);
+    parent.add_child(branch);
+    parent.add_child(fault);
+    CHECK_THROWS_AS(parent.activate(), std::runtime_error);
+    CHECK(shared->is_active().get());
+    CHECK(shared->deactivate_count == 0);
+    CHECK_FALSE(branch->is_active().get());
+    fault->fail = false;
+    parent.activate();
+    external.deactivate();
+    fault->fail = true;
+    CHECK_THROWS_AS(parent.deactivate(), std::runtime_error);
+    CHECK_FALSE(shared->is_active().get());
+    CHECK(shared->activate_count == 1);
+    CHECK(branch->is_active().get());
+    fault->fail = false;
+    parent.deactivate();
+}
+
 TEST_CASE("ViewModel: child activation can append another child") {
     struct AppendingVM : ViewModel {
         std::function<void()> activate_hook;

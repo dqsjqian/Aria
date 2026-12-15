@@ -183,6 +183,23 @@ Task<void> immediate_void() { co_return; }
 
 }  // namespace
 
+TEST_CASE("when_any: result need not support move assignment") {
+    struct Value {
+        const int number;
+    };
+    static_assert(!std::is_move_assignable_v<Value>);
+    auto run = []() -> Task<int> {
+        std::vector<Task<Value>> tasks;
+        tasks.emplace_back([]() -> Task<Value> { co_return Value{2}; }());
+        auto first = co_await when_any(std::move(tasks));
+        std::vector<std::function<Task<Value>(CancellationToken)>> factories;
+        factories.emplace_back([](CancellationToken) -> Task<Value> { co_return Value{3}; });
+        auto second = co_await when_any_cancellable(std::move(factories));
+        co_return first.value.value().number + second.value.value().number;
+    };
+    CHECK(run().blocking_get() == 5);
+}
+
 TEST_CASE("when_any: synchronously-done first task wins (sync await_suspend race)") {
     auto t = []() -> Task<std::size_t> {
         std::vector<Task<int>> tasks;

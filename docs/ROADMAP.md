@@ -1,6 +1,6 @@
 # Aria Roadmap
 
-> Current framework version: `3.4.1`. This is a working priority list, not a
+> Current framework version: `3.4.2`. This is a working priority list, not a
 > release schedule. See the changelog for versioned changes.
 
 ## Direction
@@ -50,6 +50,9 @@ OS/architecture label. Keep platform calibration work separate from algorithm
 optimization; never promote a noisy result to a performance pass.
 
 ## Established correctness contracts
+
+- Current regression targets: retry failed child transitions, publish one validation settlement, keep derived views aligned after moves, ignore null handles, and support non-assignable race results.
+- Evaluated and declined: clearing all subscriptions on pause would break lifetime subscriptions. Changing representative promotion on removal would break PD-3. Neither is required for the explicit Move correction.
 
 Previous correctness audits produced the following repairs and regression
 coverage. These contracts remain regression gates for current development.

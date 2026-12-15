@@ -329,11 +329,6 @@ private:
     };
 
     void finish_pending_() {
-        {
-            auto s = state_.peek();
-            s.pending = false;
-            state_.set(s);
-        }
         if (::aria::has_trace_sink()) {
             ::aria::publish_trace_unchecked(::aria::TraceCategory::Validation,
                 ::aria::trace::Validation{
@@ -342,12 +337,13 @@ private:
                     std::string{},
                 });
         }
-        run_(source_->get());
+        run_(source_->get(), true);
     }
 
-    void run_(const T& v) {
+    void run_(const T& v, bool settling = false) {
         const bool tracing = ::aria::has_trace_sink();
         auto s = state_.peek_ref();
+        if (settling) s.pending = false;
 
         s.errors.clear();
         for (auto& entry : rules_) {

@@ -17,6 +17,27 @@ struct Item {
 };
 }  // namespace
 
+TEST_CASE("ObservableList: all mutation paths skip null handles") {
+    ObservableList<int> list;
+    auto item = std::make_shared<int>(8);
+    list.push_back({});
+    list.insert(0, {});
+    std::vector<std::shared_ptr<int>> batch{nullptr, item, nullptr};
+    list.insert_range(0, batch.begin(), batch.end());
+    list.replace_at(0, {});
+    REQUIRE(list.size() == 1);
+    CHECK(list.at(0) == item);
+}
+
+TEST_CASE("ObservableList: single forward displacement needs just one move") {
+    ObservableList<int> list;
+    for (int i = 0; i < 32; ++i) list.emplace_back(i);
+    auto next = list.snapshot();
+    std::rotate(next.begin(), next.begin() + 1, next.end());
+    CHECK(list.reconcile(next) == 1);
+    CHECK(list.snapshot() == next);
+}
+
 TEST_CASE("ObservableList: empty initially") {
     ObservableList<Item> list;
     CHECK(list.empty());

@@ -14,6 +14,7 @@ struct ViewModel::Impl {
     std::vector<std::shared_ptr<ViewModel>> children;
     std::vector<std::function<void()>> on_destroy_hooks;
     bool transitioning = false;
+    static void transition(ViewModel& root, bool active);
 };
 
 namespace {
@@ -25,7 +26,6 @@ struct LifecycleTransition {
     LifecycleTransition& operator=(const LifecycleTransition&) = delete;
     LifecycleTransition(LifecycleTransition&&) = delete;
     LifecycleTransition& operator=(LifecycleTransition&&) = delete;
-    void finish() const { *active = false; }
 };
 }
 
@@ -56,46 +56,54 @@ const Property<bool>& ViewModel::is_active() const { return impl_->is_active; }
 
 SubscriptionBag& ViewModel::bag() { return impl_->bag; }
 
-void ViewModel::activate() {
-    auto keep_alive = weak_from_this().lock();
-    if (impl_->is_active.get() || impl_->transitioning) return;
-    LifecycleTransition transition{impl_->transitioning};
-
-    // Run the user-defined `on_activate()` BEFORE flipping the
-    // `is_active` flag, then propagate to children, and only then flip
-    // the flag in a single batched commit. This way:
-    //   * Observers of `is_active` see `true` only after the VM is
-    //     fully ready (not while `on_activate` is mid-flight).
-    //   * If `on_activate()` throws, we never observe the flag flipped.
-    //   * The state propagation across parent + every child is atomic
-    //     from the reactive graph's point of view (one flush only).
-    on_activate();
-    const auto children = impl_->children;
-    ::aria::reactive::batch([&]{
-        impl_->is_active.set(true);
-        for (const auto& c : children) c->activate();
-        // The transition is complete before the batch delivers observers,
-        // which may legitimately request the opposite lifecycle operation.
-        transition.finish();
+void ViewModel::Impl::transition(ViewModel& root, bool active) {
+    if (root.impl_->is_active.get() == active || root.impl_->transitioning) return;
+    auto keep_alive = root.weak_from_this().lock();
+    // A single journal for the whole DAG. Traversing a subtree again on
+    // rollback would also flip previously active (or inactive) descendants.
+    std::vector<ViewModel*> changed;
+    auto hook = [&](ViewModel& vm) {
+        changed.push_back(&vm);
+        try {
+            if (active) vm.on_activate();
+            else vm.on_deactivate();
+        } catch (...) {
+            changed.pop_back();
+            throw;
+        }
+    };
+    auto visit = [&](auto& self, ViewModel& vm) -> void {
+        auto& state = *vm.impl_;
+        if (state.is_active.get() == active || state.transitioning) return;
+        LifecycleTransition guard{state.transitioning};
+        if (active) hook(vm);
+        const auto children = state.children; // hooks may append children
+        for (const auto& child : children) self(self, *child);
+        if (!active) hook(vm);
+        state.is_active.set(active);
+    };
+    ::aria::reactive::batch([&] {
+        try {
+            visit(visit, root);
+        } catch (...) {
+            for (auto it = changed.rbegin(); it != changed.rend(); ++it) {
+                auto& vm = **it;
+                LifecycleTransition guard{vm.impl_->transitioning};
+                try {
+                    if (active) vm.on_deactivate();
+                    else vm.on_activate();
+                } catch (...) {
+                    ::aria::report_callback_failure("vm.rollback", std::current_exception());
+                }
+                vm.impl_->is_active.set(!active);
+            }
+            throw;
+        }
     });
 }
 
-void ViewModel::deactivate() {
-    auto keep_alive = weak_from_this().lock();
-    if (!impl_->is_active.get() || impl_->transitioning) return;
-    LifecycleTransition transition{impl_->transitioning};
-
-    // Symmetric to `activate()`: deactivate children first, run the
-    // user hook with the flag still `true` (so the hook sees a live
-    // VM), then flip to `false` in a single batch.
-    const auto children = impl_->children;
-    ::aria::reactive::batch([&]{
-        for (const auto& c : children) c->deactivate();
-        on_deactivate();
-        impl_->is_active.set(false);
-        transition.finish();
-    });
-}
+void ViewModel::activate() { Impl::transition(*this, true); }
+void ViewModel::deactivate() { Impl::transition(*this, false); }
 
 void ViewModel::add_child(std::shared_ptr<ViewModel> child) {
     if (!child || child.get() == this) {

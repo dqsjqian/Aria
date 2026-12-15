@@ -55,7 +55,8 @@ public:
 
 protected:
     /// Access the subscription bag. Subclass VMs use this to attach
-    /// subscriptions that auto-clean on deactivation/destruction.
+    /// subscriptions for the VM lifetime. Deactivation does not clear the bag;
+    /// use an active-state guard for callbacks that must pause.
     [[nodiscard]] SubscriptionBag& bag();
 
 private:

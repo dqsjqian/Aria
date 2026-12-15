@@ -51,7 +51,7 @@ Three things happening:
 
 ## Lifecycle: Activate / Deactivate
 
-Every ViewModel starts inactive. `activate()` and `deactivate()` control the lifecycle:
+Every ViewModel starts inactive. A failed child transition rolls back the children changed by that operation in reverse order, so the parent can retry. User hooks should undo any external effects they own. The subscription bag lives until destruction, not deactivation; guard paused callbacks with `is_active()`. `activate()` and `deactivate()` control the lifecycle:
 
 ```cpp
 auto vm = std::make_shared<GreetingVm>();

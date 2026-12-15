@@ -8,6 +8,19 @@
 
 using namespace aria;
 
+TEST_CASE("Validator: settlement publishes only the final state") {
+    Property<std::string> value{"x"};
+    Validator<std::string> validator{value, "field"};
+    validator.begin_pending();
+    std::vector<ValidationState> observed;
+    auto sub = validator.state().on_changed([&](const auto& state) { observed.push_back(state); });
+    validator.end_pending(std::vector<std::string>{"invalid"});
+    REQUIRE(observed.size() == 1);
+    CHECK_FALSE(observed.front().pending);
+    CHECK_FALSE(observed.front().valid);
+    CHECK(observed.front().errors.size() == 1);
+}
+
 TEST_CASE("Validator: passes when no rules") {
     Property<std::string> name("Alice");
     Validator<std::string> v(name);

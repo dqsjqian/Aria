@@ -39,6 +39,36 @@ struct Tag {
 // ----------------------------------------------------------------------------
 //  PD-2: first-wins on initial snapshot
 // ----------------------------------------------------------------------------
+TEST_CASE("PD-2: a source move updates the visible projection") {
+    auto src = std::make_shared<ObservableList<int>>();
+    for (int i : {1, 2, 3}) src->emplace_back(i);
+    DistinctList<int> view{src};
+    int notifications = 0;
+    auto sub = view.observe([&](const auto& change) {
+        CHECK(change.kind == ListChangeKind::Move);
+        ++notifications;
+    });
+    src->move(2, 0);
+    CHECK(view.snapshot() == src->snapshot());
+    CHECK(notifications == 1);
+    auto next = src->snapshot();
+    std::rotate(next.begin(), next.begin() + 1, next.end());
+    CHECK(src->reconcile(next) == 1);
+    CHECK(view.snapshot() == next);
+    CHECK(notifications == 2);
+    auto duplicate = std::make_shared<int>(1);
+    src->push_back(duplicate);
+    src->move(3, 0);
+    CHECK(view.snapshot() == next);
+    CHECK(notifications == 2);
+    src->move(1, 3);
+    CHECK(view.at(2) == next.front());
+    CHECK(notifications == 3);
+    sub.release();
+    src->remove_at(3);
+    CHECK(view.at(2) == duplicate);
+}
+
 TEST_CASE("PD-2: initial snapshot keeps first occurrence per key") {
     auto src = std::make_shared<ObservableList<Tag>>();
     src->push_back(tag("a", 1));

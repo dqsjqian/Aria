@@ -25,8 +25,10 @@
 //
 //    PD-3 (incremental events, complexity envelope). Every source
 //        mutation maps to AT MOST one derived event (Insert / Remove
-//        / Replace / ItemChanged / Reset). Hidden-duplicate Insert /
-//        Remove are silent. The implementation is O(N_visible) per
+//        / Replace / Move / ItemChanged / Reset). Moving a hidden
+//        duplicate is silent; moving a representative preserves its bag.
+//        Hidden-duplicate Insert / Remove are silent. A move scans at
+//        most N_source items. The slot update is O(N_visible) per
 //        derived event in the worst case (we maintain visible
 //        slot_id -> derived_pos via a sorted vector of slot_ids;
 //        binary search + linear shift on the slot_id vector). For
@@ -405,7 +407,33 @@ private:
             case ListChangeKind::Move: {
                 auto moved = items.at(ch.from_index);
                 items.erase(items.begin() + static_cast<std::ptrdiff_t>(ch.from_index));
-                items.insert(items.begin() + pos, std::move(moved));
+                items.insert(items.begin() + pos, moved);
+                // The representative is pinned when the key first appears.
+                // Rebuilding from the source would promote hidden duplicates.
+                const auto sid = st.item_to_slot.at(moved.get());
+                const auto& slot = st.slots.at(sid);
+                if (slot.rep != moved) return;
+                const auto from = derived_pos_of_slot_(st, sid);
+                auto source_pos = ch.index;
+                if (!slot.dups.empty()) {
+                    const auto first = std::find(items.begin(), items.begin() + pos, moved);
+                    source_pos = static_cast<std::size_t>(first - items.begin());
+                }
+                const auto to = derived_pos_for_new_rep_(st, source_pos);
+                if (from == to) return;
+                // Remove before allocating: rebalancing must not renumber the
+                // detached slot. Reattach the whole bag, including its maps.
+                auto node = st.slots.extract(sid);
+                st.visible_slots.erase(st.visible_slots.begin() + static_cast<std::ptrdiff_t>(from));
+                const auto next = allocate_ordered_slot_id_(st, to);
+                node.key() = next;
+                st.key_to_slot.at(node.mapped().key) = next;
+                st.item_to_slot.at(moved.get()) = next;
+                for (const auto& dup : node.mapped().dups) st.item_to_slot.at(dup.get()) = next;
+                st.slots.insert(std::move(node));
+                st.visible_slots.insert(st.visible_slots.begin() + static_cast<std::ptrdiff_t>(to), next);
+                lk.unlock();
+                sig.emit(ListChange<T>{ListChangeKind::Move, to, moved, from});
                 return;
             }
             default: break;
