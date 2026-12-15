@@ -1,6 +1,7 @@
 #include "aria/binding/view_model.hpp"
 #include "aria/callback_boundary.hpp"
 
+#include <ranges>
 #include <utility>
 #include <vector>
 #include <stdexcept>
@@ -14,6 +15,7 @@ struct ViewModel::Impl {
     std::vector<std::shared_ptr<ViewModel>> children;
     std::vector<std::function<void()>> on_destroy_hooks;
     bool transitioning = false;
+    struct Transition;
     static void transition(ViewModel& root, bool active);
 };
 
@@ -56,47 +58,64 @@ const Property<bool>& ViewModel::is_active() const { return impl_->is_active; }
 
 SubscriptionBag& ViewModel::bag() { return impl_->bag; }
 
-void ViewModel::Impl::transition(ViewModel& root, bool active) {
-    if (root.impl_->is_active.get() == active || root.impl_->transitioning) return;
-    auto keep_alive = root.weak_from_this().lock();
-    // A single journal for the whole DAG. Traversing a subtree again on
-    // rollback would also flip previously active (or inactive) descendants.
+// Keep one journal for the whole DAG. Re-traversing children on rollback
+// would also change descendants that already had the requested state.
+struct ViewModel::Impl::Transition {
+    bool active;
     std::vector<ViewModel*> changed;
-    auto hook = [&](ViewModel& vm) {
+
+    static void invoke_hook(ViewModel& vm, bool activating) {
+        if (activating) {
+            vm.on_activate();
+        } else {
+            vm.on_deactivate();
+        }
+    }
+
+    void apply_hook(ViewModel& vm) {
+        // Reserve the journal entry before the hook can have side effects.
         changed.push_back(&vm);
         try {
-            if (active) vm.on_activate();
-            else vm.on_deactivate();
+            invoke_hook(vm, active);
         } catch (...) {
             changed.pop_back();
             throw;
         }
-    };
-    auto visit = [&](auto& self, ViewModel& vm) -> void {
+    }
+
+    void visit(ViewModel& vm) {
         auto& state = *vm.impl_;
-        if (state.is_active.get() == active || state.transitioning) return;
+        if (state.is_active.get() == active || state.transitioning) { return; }
         LifecycleTransition guard{state.transitioning};
-        if (active) hook(vm);
-        const auto children = state.children; // hooks may append children
-        for (const auto& child : children) self(self, *child);
-        if (!active) hook(vm);
+        if (active) { apply_hook(vm); }
+        const auto child_snapshot = state.children; // hooks may append children
+        for (const auto& child : child_snapshot) { visit(*child); }
+        if (!active) { apply_hook(vm); }
         state.is_active.set(active);
-    };
+    }
+
+    void rollback() {
+        for (auto* vm : std::views::reverse(changed)) {
+            LifecycleTransition guard{vm->impl_->transitioning};
+            try {
+                invoke_hook(*vm, !active);
+            } catch (...) {
+                ::aria::report_callback_failure("vm.rollback", std::current_exception());
+            }
+            vm->impl_->is_active.set(!active);
+        }
+    }
+};
+
+void ViewModel::Impl::transition(ViewModel& root, bool active) {
+    if (root.impl_->is_active.get() == active || root.impl_->transitioning) { return; }
+    auto keep_alive = root.weak_from_this().lock();
+    Transition change{.active = active, .changed = {}};
     ::aria::reactive::batch([&] {
         try {
-            visit(visit, root);
+            change.visit(root);
         } catch (...) {
-            for (auto it = changed.rbegin(); it != changed.rend(); ++it) {
-                auto& vm = **it;
-                LifecycleTransition guard{vm.impl_->transitioning};
-                try {
-                    if (active) vm.on_deactivate();
-                    else vm.on_activate();
-                } catch (...) {
-                    ::aria::report_callback_failure("vm.rollback", std::current_exception());
-                }
-                vm.impl_->is_active.set(!active);
-            }
+            change.rollback();
             throw;
         }
     });

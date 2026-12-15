@@ -15,14 +15,29 @@ public:
     void on_activate() override { ++activate_count; }
     void on_deactivate() override { ++deactivate_count; }
 };
+
+struct Failing : ViewModel {
+    bool fail = true;
+    void on_activate() override {
+        if (fail) { throw std::runtime_error("activate"); }
+    }
+    void on_deactivate() override {
+        if (fail) { throw std::runtime_error("deactivate"); }
+    }
+};
+
+void expect_activation_failure(ViewModel& parent) {
+    CHECK_THROWS_AS(parent.activate(), std::runtime_error);
+    CHECK_FALSE(parent.is_active().get());
+}
+
+void expect_deactivation_failure(ViewModel& parent) {
+    CHECK_THROWS_AS(parent.deactivate(), std::runtime_error);
+    CHECK(parent.is_active().get());
+}
 }  // namespace
 
 TEST_CASE("ViewModel: failed child transitions are reversible and retryable") {
-    struct Failing : ViewModel {
-        bool fail = true;
-        void on_activate() override { if (fail) throw std::runtime_error("activate"); }
-        void on_deactivate() override { if (fail) throw std::runtime_error("deactivate"); }
-    };
     ViewModel parent;
     auto first = std::make_shared<HomeVM>();
     auto second = std::make_shared<Failing>();
@@ -30,37 +45,31 @@ TEST_CASE("ViewModel: failed child transitions are reversible and retryable") {
     parent.add_child(first);
     parent.add_child(second);
     parent.add_child(last);
-    CHECK_THROWS_AS(parent.activate(), std::runtime_error);
-    CHECK_FALSE(parent.is_active().get());
+    expect_activation_failure(parent);
     CHECK_FALSE(first->is_active().get());
     second->fail = false;
     parent.activate();
     REQUIRE(last->is_active().get());
     second->fail = true;
-    CHECK_THROWS_AS(parent.deactivate(), std::runtime_error);
+    expect_deactivation_failure(parent);
     CHECK(first->is_active().get());
-    CHECK(parent.is_active().get());
     second->fail = false;
     parent.deactivate();
     CHECK_FALSE(last->is_active().get());
 }
 
 TEST_CASE("ViewModel: rollback preserves a shared grandchild's initial state") {
-    struct Fault : ViewModel {
-        bool fail = true;
-        void on_activate() override { if (fail) throw std::runtime_error("activate"); }
-        void on_deactivate() override { if (fail) throw std::runtime_error("deactivate"); }
-    };
-    ViewModel external, parent;
+    ViewModel external;
+    ViewModel parent;
     auto shared = std::make_shared<HomeVM>();
     auto branch = std::make_shared<HomeVM>();
-    auto fault = std::make_shared<Fault>();
+    auto fault = std::make_shared<Failing>();
     external.add_child(shared);
     external.activate();
     branch->add_child(shared);
     parent.add_child(branch);
     parent.add_child(fault);
-    CHECK_THROWS_AS(parent.activate(), std::runtime_error);
+    expect_activation_failure(parent);
     CHECK(shared->is_active().get());
     CHECK(shared->deactivate_count == 0);
     CHECK_FALSE(branch->is_active().get());
@@ -68,7 +77,7 @@ TEST_CASE("ViewModel: rollback preserves a shared grandchild's initial state") {
     parent.activate();
     external.deactivate();
     fault->fail = true;
-    CHECK_THROWS_AS(parent.deactivate(), std::runtime_error);
+    expect_deactivation_failure(parent);
     CHECK_FALSE(shared->is_active().get());
     CHECK(shared->activate_count == 1);
     CHECK(branch->is_active().get());

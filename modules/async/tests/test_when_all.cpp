@@ -8,6 +8,7 @@
 #include <chrono>
 #include <stdexcept>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 using namespace aria::async;
@@ -185,12 +186,18 @@ Task<void> immediate_void() { co_return; }
 
 TEST_CASE("when_any: result need not support move assignment") {
     struct Value {
-        const int number;
+        int number;
+        explicit Value(int value) : number(value) {}
+        Value(const Value&) = delete;
+        Value(Value&&) noexcept = default;
+        Value& operator=(const Value&) = delete;
+        Value& operator=(Value&&) = delete;
+        ~Value() = default;
     };
-    static_assert(!std::is_move_assignable_v<Value>);
-    auto run = []() -> Task<int> {
+    static_assert(std::is_move_constructible_v<Value> && !std::is_move_assignable_v<Value>);
+    auto run = [] -> Task<int> {
         std::vector<Task<Value>> tasks;
-        tasks.emplace_back([]() -> Task<Value> { co_return Value{2}; }());
+        tasks.emplace_back([] -> Task<Value> { co_return Value{2}; }());
         auto first = co_await when_any(std::move(tasks));
         std::vector<std::function<Task<Value>(CancellationToken)>> factories;
         factories.emplace_back([](CancellationToken) -> Task<Value> { co_return Value{3}; });

@@ -412,7 +412,7 @@ private:
                 // Rebuilding from the source would promote hidden duplicates.
                 const auto sid = st.item_to_slot.at(moved.get());
                 const auto& slot = st.slots.at(sid);
-                if (slot.rep != moved) return;
+                if (slot.rep != moved) { return; }
                 const auto from = derived_pos_of_slot_(st, sid);
                 auto source_pos = ch.index;
                 if (!slot.dups.empty()) {
@@ -420,7 +420,7 @@ private:
                     source_pos = static_cast<std::size_t>(first - items.begin());
                 }
                 const auto to = derived_pos_for_new_rep_(st, source_pos);
-                if (from == to) return;
+                if (from == to) { return; }
                 // Remove before allocating: rebalancing must not renumber the
                 // detached slot. Reattach the whole bag, including its maps.
                 auto node = st.slots.extract(sid);
@@ -429,7 +429,9 @@ private:
                 node.key() = next;
                 st.key_to_slot.at(node.mapped().key) = next;
                 st.item_to_slot.at(moved.get()) = next;
-                for (const auto& dup : node.mapped().dups) st.item_to_slot.at(dup.get()) = next;
+                for (const auto& dup : node.mapped().dups) {
+                    st.item_to_slot.at(dup.get()) = next;
+                }
                 st.slots.insert(std::move(node));
                 st.visible_slots.insert(st.visible_slots.begin() + static_cast<std::ptrdiff_t>(to), next);
                 lk.unlock();

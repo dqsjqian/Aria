@@ -106,7 +106,7 @@ public:
 
     // Like reconcile(), all insertion and replacement paths skip null handles.
     void push_back(std::shared_ptr<T> item) {
-        if (!item) return;
+        if (!item) { return; }
         auto state = state_;
         const auto sequence = lock_for_edit(*state);
         std::size_t index;
@@ -130,7 +130,7 @@ public:
     }
 
     void insert(std::size_t index, std::shared_ptr<T> item) {
-        if (!item) return;
+        if (!item) { return; }
         auto state = state_;
         const auto sequence = lock_for_edit(*state);
         {
@@ -293,7 +293,7 @@ public:
     }
 
     void replace_at(std::size_t index, std::shared_ptr<T> item) {
-        if (!item) return;
+        if (!item) { return; }
         auto state = state_;
         const auto sequence = lock_for_edit(*state);
         std::shared_ptr<T> previous;
@@ -386,11 +386,11 @@ public:
                 // Check handles, not keys: replacements must still be emitted.
                 if (count == 0 && before.size() == next.size()) {
                     auto first = std::mismatch(before.begin(), before.end(), next.begin()).first;
-                    if (first == before.end()) return;
+                    if (first == before.end()) { return; }
                     const auto start = static_cast<std::size_t>(first - before.begin());
                     auto last = before.size() - 1;
-                    while (last > start && before[last] == next[last]) --last;
-                    if (last > start && *first == next[last] &&
+                    while (last > start && before.at(last) == next.at(last)) { --last; }
+                    if (last > start && *first == next.at(last) &&
                         std::equal(first + 1, before.begin() + static_cast<std::ptrdiff_t>(last + 1),
                                    next.begin() + static_cast<std::ptrdiff_t>(start))) {
                         current.move(start, last);

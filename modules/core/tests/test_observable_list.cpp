@@ -2,6 +2,7 @@
 
 #include "aria/observable_list.hpp"
 #include "aria/property.hpp"
+#include <algorithm>
 
 using namespace aria;
 
@@ -31,9 +32,9 @@ TEST_CASE("ObservableList: all mutation paths skip null handles") {
 
 TEST_CASE("ObservableList: single forward displacement needs just one move") {
     ObservableList<int> list;
-    for (int i = 0; i < 32; ++i) list.emplace_back(i);
+    for (int i = 0; i < 32; ++i) { list.emplace_back(i); }
     auto next = list.snapshot();
-    std::rotate(next.begin(), next.begin() + 1, next.end());
+    std::ranges::rotate(next, next.begin() + 1);
     CHECK(list.reconcile(next) == 1);
     CHECK(list.snapshot() == next);
 }
@@ -532,7 +533,6 @@ TEST_CASE("ObservableList: bind-style on_changed survives insert/replace too") {
 
 // ── P2: std::ranges-compatible snapshot range ──────────────────────────────
 
-#include <algorithm>
 #include <ranges>
 #include <string>
 

@@ -343,7 +343,7 @@ private:
     void run_(const T& v, bool settling = false) {
         const bool tracing = ::aria::has_trace_sink();
         auto s = state_.peek_ref();
-        if (settling) s.pending = false;
+        if (settling) { s.pending = false; }
 
         s.errors.clear();
         for (auto& entry : rules_) {

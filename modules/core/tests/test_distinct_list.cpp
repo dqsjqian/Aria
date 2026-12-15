@@ -17,6 +17,7 @@
 #include "aria/observable_list.hpp"
 #include "aria/property.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -34,36 +35,50 @@ struct Tag {
     return std::make_shared<Tag>(Tag{std::move(g), s});
 }
 
+std::shared_ptr<ObservableList<int>> make_move_source() {
+    auto src = std::make_shared<ObservableList<int>>();
+    for (int i : {1, 2, 3}) { src->emplace_back(i); }
+    return src;
+}
+
+void check_moves(const std::vector<ListChangeKind>& events, std::size_t count) {
+    CHECK(events == std::vector(count, ListChangeKind::Move));
+}
+
 }  // namespace
 
 // ----------------------------------------------------------------------------
 //  PD-2: first-wins on initial snapshot
 // ----------------------------------------------------------------------------
 TEST_CASE("PD-2: a source move updates the visible projection") {
-    auto src = std::make_shared<ObservableList<int>>();
-    for (int i : {1, 2, 3}) src->emplace_back(i);
+    auto src = make_move_source();
     DistinctList<int> view{src};
-    int notifications = 0;
-    auto sub = view.observe([&](const auto& change) {
-        CHECK(change.kind == ListChangeKind::Move);
-        ++notifications;
-    });
+    std::vector<ListChangeKind> events;
+    auto sub = view.observe([&](const auto& change) { events.push_back(change.kind); });
     src->move(2, 0);
     CHECK(view.snapshot() == src->snapshot());
-    CHECK(notifications == 1);
+    check_moves(events, 1);
     auto next = src->snapshot();
-    std::rotate(next.begin(), next.begin() + 1, next.end());
+    std::ranges::rotate(next, next.begin() + 1);
     CHECK(src->reconcile(next) == 1);
     CHECK(view.snapshot() == next);
-    CHECK(notifications == 2);
+    check_moves(events, 2);
+}
+
+TEST_CASE("PD-2: a moved representative keeps its hidden duplicate") {
+    auto src = make_move_source();
+    DistinctList<int> view{src};
+    auto next = src->snapshot();
+    std::vector<ListChangeKind> events;
+    auto sub = view.observe([&](const auto& change) { events.push_back(change.kind); });
     auto duplicate = std::make_shared<int>(1);
     src->push_back(duplicate);
     src->move(3, 0);
     CHECK(view.snapshot() == next);
-    CHECK(notifications == 2);
+    CHECK(events.empty());
     src->move(1, 3);
     CHECK(view.at(2) == next.front());
-    CHECK(notifications == 3);
+    check_moves(events, 1);
     sub.release();
     src->remove_at(3);
     CHECK(view.at(2) == duplicate);

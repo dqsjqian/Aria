@@ -28,10 +28,11 @@ TEST_CASE("SimpleDispatcher: multiple posts run in order") {
 
 TEST_CASE("SimpleDispatcher: a due timer is not starved by a ready backlog") {
     SimpleDispatcher d;
-    int count = 0, at = -1;
+    int count = 0;
+    int at = -1;
     d.post_delayed(std::chrono::milliseconds(1), [&] { at = count; });
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    for (int i = 0; i < 128; ++i) d.post([&] { ++count; });
+    for (int i = 0; i < 128; ++i) { d.post([&] { ++count; }); }
     d.pump();
     CHECK(at >= 0);
     CHECK(at < count);
