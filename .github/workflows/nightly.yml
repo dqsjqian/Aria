@@ -53,24 +53,20 @@ jobs:
         run: ctest --test-dir build/flavors/tsan --output-on-failure --timeout 600
 
   # ────────────────────────────────────────────────────────────────────
-  # Fuzz nightly — the lifecycle.md coverage table (L-13/17/20/31/32/36/37)
-  # states a target of 1M iterations per fuzzer. `ctest` only ever ran them
-  # at the 50k developer default, so that number was aspirational: nothing
-  # in CI executed the run the docs describe. This job is that run.
-  #
-  # Sanitizers are on, because the whole point of the high iteration count
-  # is to give ASan/UBSan enough interleavings to trip on. Kept nightly:
-  # 1M x 8 fuzzers under ASan is far too slow for the per-PR pipeline.
-  # ────────────────────────────────────────────────────────────────────
+  # The fuzzers are platform-independent. Do not require a second scarce
+  # macOS runner alongside TSan. Use the same Linux toolchain as main CI.
   fuzz:
     name: Fuzz 1M iters (ASan + UBSan)
-    runs-on: xcode-27
+    runs-on: ubuntu-26.04
+    env:
+      LLVM_VERSION: '23'
     steps:
       - uses: actions/checkout@v7
+      - name: Set up LLVM and sanitizer runtimes
+        run: |
+          .github/scripts/install-llvm.sh runtime
+          sudo apt-get install -y ninja-build
       - uses: ./.github/actions/setup-deps
-
-      - name: Install ninja
-        run: brew install ninja
 
       - name: Configure (ASan + UBSan)
         run: |
@@ -82,18 +78,12 @@ jobs:
             -DARIA_BUILD_BENCHMARK=OFF
 
       - name: Build fuzzers
-        run: cmake --build build/flavors/fuzz --target aria_fuzz -j
+        run: cmake --build build/flavors/fuzz --target aria_fuzz --parallel 2
 
       - name: Run fuzzers at the documented 1M iterations
         env:
-          # Matches the per-fuzzer target in docs/reference/lifecycle.md.
-          # NOTE: no detect_leaks here. LeakSanitizer is not supported by
-          # ASan on macOS (Apple Silicon runners print "detect_leaks is
-          # not supported on this platform" and, combined with
-          # abort_on_error, abort the process at startup — the exact
-          # failure that broke this job every night from 2026-09-01).
-          # On Linux, where LSan exists, detect_leaks defaults to ON
-          # anyway, so omitting it loses nothing.
+          # Full budget for the lifecycle invariants. Expensive auxiliary
+          # schedules retain their local caps. Linux also checks for leaks.
           ARIA_FUZZ_ITERS: "1000000"
           ASAN_OPTIONS: "abort_on_error=1"
           UBSAN_OPTIONS: "halt_on_error=1:print_stacktrace=1"

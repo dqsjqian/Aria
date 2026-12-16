@@ -14,6 +14,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 using namespace aria;
@@ -212,6 +213,57 @@ TEST_CASE("AsyncCommand: invocation does not copy the saved user action") {
     CHECK(result.value.value_or(-1) == 4);
     CHECK(command.last_result.get().value_or(-1) == 4);
     CHECK(*copies == 0);
+}
+
+TEST_CASE_TEMPLATE("AsyncCommand: cancel only current invocations and permit reuse", R, int, void) {
+    MainThreadExecutor ui;
+    MainThreadExecutor worker;
+    auto calls = std::make_shared<int>(0);
+    AsyncCommand<R, std::shared_ptr<int>> command{ui, worker,
+        [](CancellationToken token, std::shared_ptr<int> count) -> Task<R> {
+            token.throw_if_cancelled();
+            ++*count;
+            if constexpr (!std::is_void_v<R>) {
+                co_return *count;
+            } else {
+                co_return;
+            }
+        },
+    };
+    command.execute(calls);
+    command.execute(calls);
+    ui.drain();
+    CHECK(command.is_executing.get());
+    command.cancel_all_in_flight();
+    command.cancel_all_in_flight();
+    worker.drain();
+    ui.drain();
+    const bool cancelled = *calls == 0 && !command.is_executing.get() && !command.last_error.get();
+    CHECK(cancelled);
+
+    command.execute(calls);
+    ui.drain();
+    worker.drain();
+    ui.drain();
+    const bool reusable = *calls == 1 && !command.is_executing.get() && !command.last_error.get();
+    CHECK(reusable);
+}
+
+TEST_CASE("AsyncCommand: cancellation before owner delivery drops the completed result") {
+    MainThreadExecutor ui;
+    MainThreadExecutor worker;
+    AsyncCommand<int> load{ui, worker, [] -> Task<int> { co_return 7; }};
+    auto pending = load.co_execute();
+    pending.start();
+    ui.drain();
+    worker.drain();
+    load.cancel_all_in_flight();
+    ui.drain();
+    REQUIRE(pending.done());
+    CHECK(pending.blocking_get().cancelled());
+    CHECK_FALSE(load.last_result.get().has_value());
+    CHECK_FALSE(load.last_error.get().has_value());
+    CHECK_FALSE(load.is_executing.get());
 }
 
 TEST_CASE("AsyncCommand: shared action survives command destruction while suspended") {

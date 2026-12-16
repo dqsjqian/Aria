@@ -1,4 +1,4 @@
-#include "aria/binding/view_model.hpp"
+#include "aria/binding/feature.hpp"
 #include "aria/callback_boundary.hpp"
 
 #include <ranges>

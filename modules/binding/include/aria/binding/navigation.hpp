@@ -1,9 +1,8 @@
 #pragma once
 
-// Navigator -- UI-toolkit-agnostic navigation stack for ViewModels.
+// Navigator -- UI-toolkit-agnostic navigation stack for Features.
 //
-// The protocol is built on four production-grade primitives that
-// every modern MVVM router needs:
+// The shared navigation protocol uses four primitives:
 //
 //   N-1 (Presentation kind). Each entry carries `Presentation::Push`
 //       (default) or `Presentation::Modal`. `pop_to_root()` bottoms
@@ -19,10 +18,10 @@
 //
 //   N-3 (Per-entry cancellation). Each entry owns a
 //       `CancellationSource`; popping it (or the Navigator dropping
-//       it for any reason) fires the source. ViewModels rooted at
+//       it for any reason) fires the source. Features rooted at
 //       this entry can `co_await` against `entry.token()` to abort
 //       work the moment the user navigates away. Independent from
-//       ViewModelScope -- works even if the VM itself is kept alive
+//       FeatureScope -- works even if the VM itself is kept alive
 //       elsewhere (e.g. cached for back-stack restoration).
 //
 //   N-4 (Deep-link routing). `register_route("path/{id}", factory)`
@@ -37,7 +36,7 @@
 // preserved unchanged. New code should prefer the N-N primitives.
 
 #include "aria/async/cancellation.hpp"
-#include "aria/binding/view_model.hpp"
+#include "aria/binding/feature.hpp"
 #include "aria/property.hpp"
 
 #include <any>
@@ -82,7 +81,7 @@ namespace detail {
 /// via `push_for_result<R>` -- a promise<any> wrapper that resolves
 /// with the caller-supplied result on dismiss.
 struct NavEntry {
-    std::shared_ptr<ViewModel>            vm;
+    std::shared_ptr<Feature>            vm;
     Presentation                          kind{Presentation::Push};
     aria::async::CancellationSource       cancel;
     std::string                           route_path;   // optional, set by deep-link
@@ -104,7 +103,7 @@ struct NavEntry {
 class Navigator {
 public:
     /// Topmost entry's VM, or nullptr if the stack is empty.
-    Property<std::shared_ptr<ViewModel>> current{nullptr};
+    Property<std::shared_ptr<Feature>> current{nullptr};
     /// Total stack depth (modals included).
     Property<std::size_t>                depth{0};
 
@@ -117,7 +116,7 @@ public:
     // ── Legacy ergonomics: typed push / replace returning the VM ──────
 
     template<typename VM, typename... Args>
-        requires std::derived_from<VM, ViewModel>
+        requires std::derived_from<VM, Feature>
     std::shared_ptr<VM> push(Args&&... args) {
         auto vm = std::make_shared<VM>(std::forward<Args>(args)...);
         push(vm);
@@ -125,7 +124,7 @@ public:
     }
 
     template<typename VM, typename... Args>
-        requires std::derived_from<VM, ViewModel>
+        requires std::derived_from<VM, Feature>
     std::shared_ptr<VM> replace(Args&&... args) {
         auto vm = std::make_shared<VM>(std::forward<Args>(args)...);
         replace(vm);
@@ -134,7 +133,7 @@ public:
 
     /// Push (Presentation::Push). Activates the new entry and
     /// deactivates the previous topmost.
-    void push(std::shared_ptr<ViewModel> vm,
+    void push(std::shared_ptr<Feature> vm,
               Presentation kind = Presentation::Push) {
         if (!vm) throw std::invalid_argument("Navigator::push: vm is null");
         deactivate_top_();
@@ -149,7 +148,7 @@ public:
     /// Replace the topmost entry (in place). The previous entry is
     /// deactivated, its cancellation fires, and any pending
     /// push_for_result resolves with `std::nullopt`.
-    void replace(std::shared_ptr<ViewModel> vm) {
+    void replace(std::shared_ptr<Feature> vm) {
         if (!vm) throw std::invalid_argument("Navigator::replace: vm is null");
         if (!stack_.empty()) {
             tear_down_top_(/*result=*/std::nullopt);
@@ -166,16 +165,16 @@ public:
     /// when the child calls `Navigator::dismiss_with<R>(result)` or
     /// is popped without a value (resolves to `std::nullopt`).
     template<typename R, typename VM, typename... Args>
-        requires std::derived_from<VM, ViewModel>
+        requires std::derived_from<VM, Feature>
     [[nodiscard]] std::shared_future<std::optional<R>>
     push_for_result(Args&&... args) {
         auto vm = std::make_shared<VM>(std::forward<Args>(args)...);
-        return push_for_result<R>(std::shared_ptr<ViewModel>{vm});
+        return push_for_result<R>(std::shared_ptr<Feature>{vm});
     }
 
     template<typename R>
     [[nodiscard]] std::shared_future<std::optional<R>>
-    push_for_result(std::shared_ptr<ViewModel> vm,
+    push_for_result(std::shared_ptr<Feature> vm,
                     Presentation kind = Presentation::Push) {
         if (!vm) throw std::invalid_argument(
             "Navigator::push_for_result: vm is null");
@@ -272,7 +271,7 @@ public:
     [[nodiscard]] bool empty() const noexcept { return stack_.empty(); }
     [[nodiscard]] std::size_t size() const noexcept { return stack_.size(); }
 
-    [[nodiscard]] std::shared_ptr<ViewModel> at(std::size_t i) const {
+    [[nodiscard]] std::shared_ptr<Feature> at(std::size_t i) const {
         return stack_.at(i).vm;
     }
 
@@ -299,7 +298,7 @@ public:
 
     /// Param map captured from a route pattern (e.g. `{id}`).
     using RouteParams = std::unordered_map<std::string, std::string>;
-    using RouteFactory = std::function<std::shared_ptr<ViewModel>(const RouteParams&)>;
+    using RouteFactory = std::function<std::shared_ptr<Feature>(const RouteParams&)>;
 
     /// Register a route pattern. Pattern segments enclosed in `{...}`
     /// capture into `RouteParams`; everything else is matched literally.

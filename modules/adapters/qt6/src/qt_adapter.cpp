@@ -216,13 +216,24 @@ QtView& QtAdapter::view_for(QObject* obj) {
 // ── Text ────────────────────────────────────────────────────────────────────
 void QtAdapter::set_text(binding::IView& v, std::string_view text) {
     auto* o = obj_of(v); if (!o) return;
-    if (auto* le = qobject_cast<QLineEdit*>(o))      le->setText(QString::fromUtf8(text.data(), int(text.size())));
-    else if (auto* lb = qobject_cast<QLabel*>(o))    lb->setText(QString::fromUtf8(text.data(), int(text.size())));
-    else if (auto* pe = qobject_cast<QPlainTextEdit*>(o)) pe->setPlainText(QString::fromUtf8(text.data(), int(text.size())));
-    else if (auto* te = qobject_cast<QTextEdit*>(o)) te->setPlainText(QString::fromUtf8(text.data(), int(text.size())));
-    else if (auto* cb = qobject_cast<QComboBox*>(o)) cb->setCurrentText(QString::fromUtf8(text.data(), int(text.size())));
-    else if (auto* ab = qobject_cast<QAbstractButton*>(o)) ab->setText(QString::fromUtf8(text.data(), int(text.size())));
-    else                                             warn_unsupported("set_text", o);
+    const auto value = QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
+    // Echoing an edit through a Qt setter resets the caret and clears undo,
+    // even if the binding engine suppresses the resulting change signal.
+    if (auto* le = qobject_cast<QLineEdit*>(o)) {
+        if (le->text() != value) { le->setText(value); }
+    } else if (auto* pe = qobject_cast<QPlainTextEdit*>(o)) {
+        if (pe->toPlainText() != value) { pe->setPlainText(value); }
+    } else if (auto* te = qobject_cast<QTextEdit*>(o)) {
+        if (te->toPlainText() != value) { te->setPlainText(value); }
+    } else if (auto* lb = qobject_cast<QLabel*>(o)) {
+        lb->setText(value);
+    } else if (auto* cb = qobject_cast<QComboBox*>(o)) {
+        cb->setCurrentText(value);
+    } else if (auto* ab = qobject_cast<QAbstractButton*>(o)) {
+        ab->setText(value);
+    } else {
+        warn_unsupported("set_text", o);
+    }
 }
 
 std::string QtAdapter::get_text(binding::IView& v) {

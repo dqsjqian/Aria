@@ -14,7 +14,34 @@ All notable changes to **aria** are documented here.
 
 ---
 
-## Unreleased
+## 3.5.0 — 2026-12-16
+
+The 3.5 series enters maintenance. C++23, ABI 2 and the existing 3.x
+headers remain supported. No application migration is required.
+
+- Expose `aria_INSTALLED_COMPONENTS` in the installed CMake package without
+  loading unrequested adapters. Check runtime/header versions and CLI input.
+- Expose `cancel_all_in_flight()` for both async command result types. Cancel
+  started calls without losing the ability to submit another one (L-37).
+- Preserve graph cycles and their original exceptions at command, resource
+  and validator boundaries instead of reporting a generic async failure (E-23).
+- Check owner-thread affinity when creating and retiring reactive observers
+  in debug builds (L-11). Signal disconnection remains thread-safe.
+- Match the in-memory adapter's diagnostic ID to its view kind (`fake`, L-39.1).
+- Compile the guide examples against the installed SDK and compare five
+  shared libraries against the v3.4.2 exports on the same macOS toolchain.
+- Run sanitizer fuzzing on Linux separately from macOS thread checks.
+
+- Close the WebAssembly adapter proposal. No released adapter was removed.
+  Web hosts continue to use the native HTTP/SSE adapter and browser client.
+
+- Add `aria::binding::Feature`, `FeatureScope` and `aria::app::FeatureProvider`
+  as the preferred spellings. Existing headers and 3.x type identities remain
+  valid. A non-graphical program can use `aria::core` directly without any
+  of these optional classes or a view adapter.
+
+- Qt6 text bindings: preserve the caret and native undo history when the
+  model echoes an edit already visible in a line or document editor.
 
 ## 3.4.2 — 2026-12-15
 
@@ -335,7 +362,7 @@ Aria 3.0 moves the framework to C++23 and rebuilds the HTTP adapter on
 [Mira](https://github.com/dqsjqian/Mira), Aria's companion
 coroutine-native networking library. External dependencies are now
 hash-pinned downloads instead of vendored files or submodules. Migration
-notes: [migration-3.0.md](docs/migration-3.0.md). Breaking changes: C++23
+notes: [3.x migration notes](docs/migration-guide.md#from-2x-to-3x). Breaking changes: C++23
 baseline, `HttpAdapter` transport swap, `native_server()` removal.
 
 ### 3.0 foundation
@@ -390,7 +417,7 @@ Aria 2.0 shares the reactive graph, diagnostics and scheduler ABI across
 libraries; repairs callback teardown, coroutine cancellation and binding
 ownership; and makes collection events owning and replayable through
 reentrant derived views. Migration notes:
-[migration-2.0.md](docs/migration-2.0.md). Breaking changes: ABI 2, owning
+[2.x migration notes](docs/migration-guide.md#from-12x-to-2x). Breaking changes: ABI 2, owning
 ListChange payloads, move-only subscription ownership, explicit Web SDK
 state fields and HTTP protocol 2 integer values.
 

@@ -1,8 +1,17 @@
 # Getting started
 
+**Build something of your own.** If you are starting with an idea, try the
+[AriaTutorial](https://github.com/dqsjqian/AriaTutorial) desktop example
+`ch15_qt6`. Ask a coding assistant to make the number of people editable,
+then check that the split bill changes on screen and zero disables settlement.
+Keep a copy of the working project before asking for another change.
+
+Already writing C++? The instructions below build the framework and then
+[use it in a separate application](#use-aria-in-an-application).
+
 ## Build
 
-Aria 3.0 requires C++23 for every module and consumer. The default build:
+Aria requires C++23. The portable build entry requires Python 3.14+:
 
 ```bash
 python -m pip install -r requirements-build.txt
@@ -58,6 +67,21 @@ adapters have their own headers and CMake targets.
 Request the components you use: `COMPONENTS core` does not require the Qt or
 HTTP dependencies even when those adapters are present in the installed SDK.
 Add `qt6` or `http` to the component list before linking those adapter targets.
+
+With Aria 3.5 or later, these two lines after `find_package` identify the SDK:
+
+```cmake
+message(STATUS "Aria ${aria_VERSION} from ${aria_DIR}")
+message(STATUS "Installed components: ${aria_INSTALLED_COMPONENTS}")
+```
+
+The inventory lists packaged components without loading them. A component
+can be installed but unusable when its own dependencies are missing. Request
+it with `OPTIONAL_COMPONENTS` and test `aria_qt6_FOUND` or `aria_http_FOUND`.
+If the version or path is unexpected, configure a new build directory with
+`-Daria_DIR=<prefix>/lib/cmake/aria` and use examples from the matching tag.
+If a component is absent, rebuild and install the SDK with its build option;
+adding an include directory does not install the missing library.
 
 An SDK built with sanitizers also propagates its runtime link options through
 these targets. Use a compatible compiler and sanitizer runtime when consuming
@@ -229,7 +253,7 @@ writes back to its owner thread. Do not block that thread waiting for work
 that needs the same event loop. See the [async guide](guide/async.md) and
 [Qt guide](guide/adapters/qt6.md) for executor and dispatcher integration.
 
-## Wiring a real ViewModel
+## Wiring a real Feature
 
 Enable the Qt adapter when building Aria (`-DARIA_BUILD_QT6=ON`), then rebuild
 and reinstall it. CMake must be able to find your Qt 6 Core and Widgets
@@ -243,7 +267,7 @@ reset button:
 ```cpp
 #include "aria/aria.hpp"
 #include "aria/binding/binding_engine.hpp"
-#include "aria/binding/view_model.hpp"
+#include "aria/binding/feature.hpp"
 #include "aria/adapters/qt6/qt_adapter.hpp"
 #include <QApplication>
 #include <QLabel>
@@ -255,7 +279,7 @@ reset button:
 #include <string>
 using namespace aria;
 
-class GreetingViewModel final : public binding::ViewModel {
+class GreetingFeature final : public binding::Feature {
 public:
     Property<std::string> name{"World"};
     Computed<std::string> greeting{
@@ -266,7 +290,7 @@ public:
 
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
-    GreetingViewModel vm;
+    GreetingFeature vm;
     QWidget window;
     auto* layout = new QVBoxLayout(&window);
     auto* name_edit = new QLineEdit(&window);

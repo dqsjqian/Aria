@@ -10,7 +10,7 @@
 //  Aria's selling point is "one ViewModel, many platforms". That only
 //  holds if every adapter behaves **identically** for the small number
 //  of operations `BindingEngine` actually exercises. When a new adapter
-//  is written (AppKit, UIKit, JNI, WASM, headless-test, ...), the
+//  is written (AppKit, UIKit, JNI, headless-test, ...), the
 //  platform author wants a single drop-in file that pins down the
 //  contract -- not a fresh translation of the Qt tests into the local
 //  idiom.

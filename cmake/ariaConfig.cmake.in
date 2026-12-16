@@ -1,5 +1,20 @@
 @PACKAGE_INIT@
 
+# Expose the installed inventory without importing optional dependencies.
+# This is deliberately independent of which components the caller requested.
+set(aria_INSTALLED_COMPONENTS abi core async runtime binding)
+foreach(_aria_part i18n app qt6 http jni appkit uikit)
+    if(_aria_part MATCHES "^(jni|appkit|uikit)$")
+        set(_aria_export "aria_adapters_${_aria_part}Targets.cmake")
+    else()
+        set(_aria_export "aria_${_aria_part}Targets.cmake")
+    endif()
+    if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/${_aria_export}")
+        list(APPEND aria_INSTALLED_COMPONENTS "${_aria_part}")
+    endif()
+endforeach()
+unset(_aria_part)
+unset(_aria_export)
 set(_aria_package_prefix "${PACKAGE_PREFIX_DIR}")
 set(ARIA_LICENSE_DIR "@PACKAGE_ARIA_LICENSE_INSTALL_DIR@")
 include(CMakeFindDependencyMacro)

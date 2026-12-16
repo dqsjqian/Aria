@@ -2,7 +2,7 @@
 #include "aria/abi/version.hpp"
 #include "aria/binding/binding_engine.hpp"
 #include "aria/binding/view_adapter.hpp"
-#include "aria/binding/view_model.hpp"
+#include "aria/binding/feature.hpp"
 
 extern "C" ARIA_BINDING_API const char* aria_binding_version() noexcept {
     return ARIA_VERSION_STRING;

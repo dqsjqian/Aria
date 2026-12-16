@@ -186,7 +186,6 @@ public:
         //     non-static data members in declaration order, this is
         //     satisfied iff the Command<> is declared **after** every
         //     Property / Computed whose values its predicate reads.
-        //     (Standard MVVM style already does this.)
         //   * Predicate should be side-effect free. Tracking is eager
         //     rather than lazy so that `can_execute()` is authoritative
         //     from the moment the Command exists and observers attached

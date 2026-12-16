@@ -1,4 +1,11 @@
-# Aria Diagnostics Model
+# Aria diagnostics
+
+For a first investigation, install a `ScopedTraceSink` around one failing
+interaction. Select a category, inspect the matching variant in `event.payload`
+and check `event.error` for failure events. Use `GraphInspector` to inspect
+reactive dependencies on the graph owner thread. Keep sinks thread-safe, avoid
+recording user content, and restore the previous sink when done. See the
+[reactive guide](../guide/reactive-core.md) and [performance notes](performance.md).
 
 > This document is the framework's authoritative reference for the
 > **unified diagnostics protocol**.
@@ -9,8 +16,7 @@
 > Every contract item is numbered `D-N` for citation in code and commit
 > messages.
 
-What a "best-in-class C++ MVVM framework" requires of its diagnostic
-protocol:
+When an application misbehaves, developers need one way to trace a change across modules:
 
 1. **Unified**: all subsystems publish through one `TraceEvent` type;
    tools consume one shape.

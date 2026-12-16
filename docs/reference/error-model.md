@@ -8,7 +8,7 @@
 > three-pillar contract document family. Every contract item is
 > numbered `E-N` for citation in code and commit messages.
 
-What a "best-in-class C++ MVVM framework" requires of its error model:
+Application code should be able to handle failures consistently across platforms:
 
 1. **Unified**: every observable error surface uses the same value
    type (`aria::Error`); a user does not need to learn fresh
@@ -138,7 +138,7 @@ the residue flow into `from_exception`.
 3. Async body threw `TimeoutError` → writes
    `Error::timeout("AsyncCommand")`; message is the original
    `e.what()`.
-4. Async body threw anything else → writes
+4. A graph cycle maps to `GraphCycle` (E-23). Other exceptions use
    `Error::from_exception(ex, "AsyncCommand")`.
 5. `last_error_message` and `last_error->message` stay in sync; UI
    that only needs the string binds `last_error_message`; UI that
@@ -167,15 +167,17 @@ the residue flow into `from_exception`.
 ### E-22: Validator / FormValidator — the Error list inside ValidationState
 
 `ValidationState.errors: vector<Error>` and `.warnings: vector<Error>`,
-each with `kind = Validation` and a populated `key`.
+carry the owning field in `key`. Rule failures use `kind = Validation`.
+A graph cycle thrown while running the rule is a framework fault, not
+invalid input: it retains `GraphCycle` and its cause (E-23).
 
 **Contract**:
 
 1. Every Error's `key.field_path = the field_path supplied to the
    Validator's ctor`; `key.rule_id` is either explicitly provided via
    `must(..., ..., rule_id)` or auto-generated as `"rule_<N>"`.
-2. `source` is always `"Validator"` or `"FormValidator"` (cross-field
-   rule).
+2. Synchronous rules use `"Validator"` or `"FormValidator"` (cross-field).
+   Async errors retain their source, including `"Graph"` for E-23.
 3. `severity = Error` lands in `errors`; `severity = Warning` lands
    in `warnings`.
 4. `ValidationState.first_error()` returns `optional<Error>` (NOT a
@@ -195,14 +197,12 @@ The reactive graph's cycle detector still **throws**
 construction- / set-time synchronous paths and the caller needs to
 know immediately).
 
-But synchronous-path catchers (e.g. inside `AsyncCommand`'s set
-chain) SHOULD wrap the exception into
-`Error::graph_cycle(e.what(), current_exception())` and write it to
-the surface. `classify_async_exception` does NOT recognise
-`CircularDependencyError` today — that is a **current gap**, but
-since cycles are synchronous graph errors they should not normally
-arise inside an async body. **The P0-ε fuzzer MUST verify this
-boundary.**
+When a command action, resource fetcher or async validation rule throws
+`CircularDependencyError`, its async boundary publishes `ErrorKind::GraphCycle`
+with source `Graph`, the original message and the original exception. The
+command's awaited result and observable error agree. Cancellation and stale
+result rejection still take precedence. `Error::from_exception` remains the
+standard-exception fallback (E-13); it does not depend on the reactive graph.
 
 ### E-24: Navigator — synchronous parameter validation still throws `std::invalid_argument`
 
@@ -363,6 +363,7 @@ the `fuzz_tests` ctest target:
 
 | Invariant | fuzzer | source |
 |---|---|---|
+| Async graph cycles retain their type and cause (E-23) | `fuzz: E-23 graph cycles survive the async command boundary` | `fuzz_async_command_cancellation_no_error.cpp` |
 | AsyncCommand cancellation never surfaces on the error face (E-20 clause 2) | `fuzz: E-20 cancellation never surfaces on AsyncCommand's error face` | `fuzz_async_command_cancellation_no_error.cpp` |
 | Repeated set of the same Error does not notify observers (E-11 + L-21) | `E-11 fuzz: equal Errors do not re-notify, unequal ones always do` | `fuzz_error_property_equality_gate.cpp` |
 | Validator errors' `key.field_path` always equals the Validator's path (E-22 clause 1) | `fuzz: Validator field_path is an invariant of the validator` | `fuzz_validator_field_path.cpp` |

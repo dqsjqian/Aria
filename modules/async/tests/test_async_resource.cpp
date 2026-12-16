@@ -26,6 +26,22 @@ Task<std::string> fetch_user_impl(int id, FetchCounter& c) {
 
 }  // namespace
 
+TEST_CASE("E-23: resource fetch retains a graph cycle and its cause") {
+    InlineExecutor ui;
+    InlineExecutor worker;
+    AsyncResource<int> resource{ui, worker, [](int id) -> Task<int> {
+        if (id == 1) { throw aria::CircularDependencyError("fetch cycle"); }
+        co_return id;
+    }};
+    resource.fetch(1);
+    const auto error = resource.error.get().value_or(aria::Error{});
+    CHECK(error.kind == ErrorKind::GraphCycle);
+    CHECK((error.source == "Graph" && error.inner));
+    CHECK(resource.error_message.get() == "fetch cycle");
+    resource.fetch(2);
+    CHECK((!resource.error.get() && resource.data.get() == 2));
+}
+
 TEST_CASE("AsyncResource: cache hit dedupes repeat fetches") {
     InlineExecutor ui, worker;
     FetchCounter counter;

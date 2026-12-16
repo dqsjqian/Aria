@@ -1,217 +1,114 @@
 # Validation
 
-Aria's validation system is reactive-first: validators bind to `Property<T>` and automatically re-evaluate when the value changes. Results are exposed as `Property<ValidationState>` — bind them to your UI like any other reactive value.
+Use `Validator<T>` on a `Property<T>` for a single field. Add `FormValidator`
+when several fields decide whether an action is allowed. Check **both** validity
+and pending work before submitting, whether the caller is a CLI or a widget.
 
-**Include:** `#include "aria/validator.hpp"`
+## One field
 
----
-
-## Validator\<T\>
-
-Attaches validation rules to a `Property<T>`. Re-runs all rules whenever the source changes.
-
-### Basic: Required Field
+Link `aria::core`. Keep the subscription: `bind()` sends the initial value,
+but dropping its handle stops later notifications.
 
 ```cpp
-aria::Property<std::string> email{""};
+#include <aria/validator.hpp>
+#include <cassert>
+#include <string>
 
-aria::Validator<std::string> email_valid{email, "email"};
-email_valid.must([](const std::string& v) { return !v.empty(); },
-                 "Email is required", "required");
-
-email_valid.state().bind([](const aria::ValidationState& s) {
-    if (!s.valid) {
-        show_error(s.first_error_message().value_or(""));
-    }
-});
+int main() {
+    aria::Property<std::string> email{""};
+    aria::Validator<std::string> check{email, "email"};
+    check.must([](const std::string& s) { return !s.empty(); },
+               "Email is required", "required");
+    std::string message;
+    auto watch = check.state().bind([&](const aria::ValidationState& s) {
+        message = s.first_error_message().value_or("");
+    });
+    assert(message == "Email is required");
+    email.set("reader@example.org");
+    const auto state = check.state().get();
+    assert(message.empty() && state.valid && state.dirty);
+    check.reset_dirty();
+    assert(!check.state().get().dirty);
+}
 ```
 
-### Multiple Rules
+| Need | Use |
+|---|---|
+| Reject a value or advise without blocking | `must(predicate, message, id)` adds an error; `should(...)` adds a warning. |
+| Generate a message from the input | `rule(fn, id)` accepts a function returning `std::optional<std::string>`; `std::nullopt` passes. `rules({...})` installs a group. |
+| Decide when to show feedback | Call `touch()` on interaction and `reset_touched()` to clear it. `reset_dirty()` makes the current value the baseline. |
+| Find a specific failure | Inspect `errors`, `warnings`, `first_error()`, `errors_for(path)` or `has_error_with_rule(id)` on the state. |
+| Support older consumers | `result().get()` returns a `ValidationResult` with `valid`, `errors` and `error_messages()`, without pending, touched or dirty flags. |
+
+## Cross-field rules
+
+Link `aria::binding`. Track every field the rule reads. Declare the form after
+those fields so its stored predicate never outlives the values it borrows.
 
 ```cpp
-email_valid
-    .must([](const std::string& v) { return !v.empty(); },
-           "Email is required", "required")
-    .must([](const std::string& v) { return v.contains('@'); },
-           "Must contain @", "at_sign")
-    .must([](const std::string& v) { return v.size() >= 5; },
-           "Too short", "min_length");
+#include <aria/binding/form.hpp>
+#include <aria/computed.hpp>
+#include <cassert>
+
+int main() {
+    aria::binding::FormField<int> start{"start", 3}, end{"end", 2};
+    aria::binding::FormValidator form;
+    form.track(start);
+    form.track(end);
+    form.rule([&] { return start.value.get() <= end.value.get(); },
+              "End precedes start", "ordered");
+    aria::Computed<bool> can_submit{[&] {
+        return form.is_valid.get() && !form.is_pending.get();
+    }};
+    assert(!can_submit.get());
+    end.value.set(4);
+    assert(can_submit.get());
+    end.validator.begin_pending();
+    assert(!can_submit.get());
+    end.validator.end_pending();
+    assert(can_submit.get());
+}
 ```
 
-Rules are evaluated in order. All failing rules contribute errors — the user sees every problem at once.
+## Async validation
 
-### Warnings (Soft Advisories)
-
-Warnings do NOT make the field invalid:
+For a remote check use `AsyncValidator<T>` from `aria/async/async_validator.hpp`
+with `aria::async`. Its factory takes the value **then** the cancellation token.
+This example uses inline executors and a local rule to make the result repeatable.
 
 ```cpp
-email_valid.should([](const std::string& v) { return !v.ends_with(".co"); },
-                    ".co domains may have issues", "dot_co_warning");
+#include <aria/async/async_validator.hpp>
+#include <cassert>
+#include <string>
+
+int main() {
+    using namespace aria::async;
+    InlineExecutor owner, worker;
+    aria::Property<std::string> name{"reserved"};
+    aria::Validator<std::string> check{name, "username"};
+    AsyncValidator<std::string> availability{owner, worker,
+        [](std::string value, CancellationToken token) -> Task<AsyncRuleResult> {
+            token.throw_if_cancelled();
+            if (value == "reserved")
+                co_return AsyncRuleResult::failed({"username", "taken"}, "Name taken");
+            co_return AsyncRuleResult::passed();
+        }};
+    auto connection = availability.attach_to(check, name);
+    assert(check.state().get().has_error_with_rule("taken"));
+    name.set("available");
+    assert(check.state().get().valid && !check.state().get().pending);
+}
 ```
 
-### Custom Rule Function
+`attach_to` checks the current value immediately. New input cancels the prior
+run and drops stale results (V-1). Pending lasts until settlement (V-2).
+Cancellation does not add an error (V-3); failures carry a field and rule key
+(V-4). Repeated identical values do not start another run (V-5). Releasing
+the connection or destroying the driver cancels its current work (V-6).
 
-Full control — return `std::optional<std::string>` (message on failure, `nullopt` on pass):
+Attach and detach on the graph thread. The executors must outlive queued work.
+Only use manual `begin_pending()` and `end_pending()` when the application owns
+the check, including rejecting stale results. Do not also drive the same check
+manually when `AsyncValidator` owns it.
 
-```cpp
-email_valid.rule([](const std::string& v) -> std::optional<std::string> {
-    if (v.find("..") != std::string::npos)
-        return "Consecutive dots are not allowed";
-    return std::nullopt;
-}, "no_double_dots");
-```
-
-### Bulk Rules
-
-Add multiple rules without triggering intermediate evaluations:
-
-```cpp
-email_valid.rules({
-    [](const std::string& v) -> std::optional<std::string> {
-        return v.empty() ? std::optional{"Required"} : std::nullopt;
-    },
-    [](const std::string& v) -> std::optional<std::string> {
-        return !v.contains('@') ? std::optional{"Need @"} : std::nullopt;
-    }
-});
-```
-
----
-
-## ValidationState
-
-The rich form-state record exposed by `validator.state()`:
-
-| Field | Type | Meaning |
-|-------|------|---------|
-| `valid` | `bool` | True if no Error-severity entries |
-| `pending` | `bool` | True while async validation is running |
-| `touched` | `bool` | True after user interaction (focus-out) |
-| `dirty` | `bool` | True if value differs from baseline |
-| `errors` | `vector<Error>` | Hard failures |
-| `warnings` | `vector<Error>` | Soft advisories |
-
-### Convenience Queries
-
-```cpp
-auto& s = validator.state().get();
-
-s.first_error();            // optional<Error>
-s.first_error_message();    // optional<string>
-s.errors_for("email");      // errors targeting a specific field
-s.has_error_with_rule("required");  // bool
-```
-
----
-
-## Form-State Transitions
-
-### Touch
-
-Mark a field as user-interacted (typically on blur):
-
-```cpp
-email_valid.touch();
-// state().touched → true
-```
-
-### Reset Dirty
-
-Snap the baseline to the current value (e.g. after a successful save):
-
-```cpp
-email_valid.reset_dirty();
-// state().dirty → false
-```
-
-### Reset Touched
-
-Clear the touched flag (e.g. when resetting a form):
-
-```cpp
-email_valid.reset_touched();
-// state().touched → false
-```
-
----
-
-## Async Validation
-
-For rules that need server-side checks (username availability, etc.):
-
-```cpp
-aria::Validator<std::string> username_valid{username, "username"};
-
-username_valid.must([](const std::string& v) { return v.size() >= 3; },
-                    "At least 3 characters", "min_length");
-
-// In your async handler:
-username_valid.begin_pending();  // state().pending → true
-
-// ... later, when server responds ...
-username_valid.end_pending({"Username taken"});  // pending → false, adds async errors
-// Or:
-username_valid.end_pending();  // pending → false, no extra errors
-```
-
----
-
-## ValidationResult (Legacy)
-
-A simpler projection with just `valid` + `errors`. Available via `validator.result()`:
-
-```cpp
-auto& r = email_valid.result().get();
-r.valid;              // bool
-r.errors;             // vector<Error>
-r.error_messages();   // vector<string>
-```
-
-New code should prefer `state()` — it includes `pending`, `touched`, and `dirty`.
-
----
-
-## FormValidator
-
-Compose multiple validators into a form-level validity check:
-
-```cpp
-#include "aria/binding/form.hpp"
-
-aria::binding::FormValidator form;
-
-form.add(email_valid);
-form.add(password_valid);
-form.add(age_valid);
-
-form.state().bind([](const aria::ValidationState& s) {
-    submit_button.setEnabled(s.valid && !s.pending);
-});
-```
-
----
-
-## Quick Reference
-
-| Method | Description |
-|--------|-------------|
-| `Validator(prop, field_path)` | Attach to a Property |
-| `.rule(fn, id)` | Add custom rule |
-| `.must(pred, msg, id)` | Add predicate rule (error) |
-| `.should(pred, msg, id)` | Add predicate rule (warning) |
-| `.rules({...})` | Bulk-add rules |
-| `.touch()` | Mark as user-interacted |
-| `.reset_touched()` | Clear touched flag |
-| `.reset_dirty()` | Snap baseline to current |
-| `.begin_pending()` | Enter async-validation state |
-| `.end_pending(msgs)` | Exit pending, add async errors |
-| `.state()` | `Property<ValidationState>&` |
-| `.result()` | `Property<ValidationResult>&` |
-
----
-
-## See Also
-
-- [Reactive Core →](reactive-core.md) — `Property` that validators consume
-- [Error Model →](../reference/error-model.md) — `Error`, `ErrorKind`, unified error taxonomy
-- [ViewModel →](viewmodel.md) — validators as ViewModel members
+[Reactive state](reactive-core.md) · [Async execution](async.md) · [Error model](../reference/error-model.md)

@@ -40,7 +40,11 @@ def filter_markdown(text, source, root, repository, revision):
             return url
         # Doxygen resolves plain Markdown paths to generated pages. GitHub
         # section fragments are not Doxygen ids, so keep those on GitHub.
-        if target.suffix.lower() == ".md" and parts.path and not parts.fragment:
+        # Only pages in Doxyfile INPUT get a local Markdown target. Files such
+        # as CONTRIBUTING.md and scripts/README.md live on the source host.
+        in_docs = target.is_relative_to(root / "docs") or (
+            target.parent == root and target.name in {"README.md", "README.en.md", "CHANGELOG.md"})
+        if in_docs and target.suffix.lower() == ".md" and parts.path and not parts.fragment:
             return url
         path = quote(target.relative_to(root).as_posix(), safe="/")
         ref = quote(revision, safe="")
@@ -408,6 +412,42 @@ def doxygen_main(argv=None) -> int:
 
 
 
+def check_examples(prefix: Path) -> int:
+    """Compile the reader-facing programs as consumers of a relocated SDK."""
+    root = Path(__file__).resolve().parents[1]
+    prefix = prefix.resolve(strict=True)
+    guides = ("collections", "validation", "feature", "async")
+    pages = [root / "README.md", root / "README.en.md"]
+    pages += [root / "docs/guide" / f"{name}.md" for name in guides]
+    with tempfile.TemporaryDirectory(prefix="aria-examples-") as directory:
+        src = Path(directory)
+        build = src / "build"
+        project = ["cmake_minimum_required(VERSION 3.20)", "project(guide_checks LANGUAGES CXX)",
+                   "find_package(aria CONFIG REQUIRED COMPONENTS core async binding PATHS \"${SDK}\" NO_DEFAULT_PATH)",
+                   "enable_testing()"]
+        for page in pages:
+            blocks = re.findall(r"^```cpp\s*\n(.*?)^```[ \t]*$", page.read_text(encoding="utf-8"), re.M | re.S)
+            if not blocks:
+                raise ValueError(f"No programs in {page.name}")
+            for index, code in enumerate(blocks, 1):
+                name = page.stem.replace(".", "_") + f"_{index}"
+                component = "binding" if "<aria/binding/" in code else "async" if "<aria/async/" in code else "core"
+                (src / f"{name}.cpp").write_text(code, encoding="utf-8")
+                project += [f"add_executable({name} {name}.cpp)",
+                            f"target_link_libraries({name} PRIVATE aria::{component})",
+                            f"add_test(NAME {name} COMMAND {name})"]
+                if page.parent == root:
+                    project.append(f'set_tests_properties({name} PROPERTIES PASS_REGULAR_EXPRESSION "^42")')
+        (src / "CMakeLists.txt").write_text("\n".join(project) + "\n", encoding="utf-8")
+        subprocess.run(["cmake", "-S", src, "-B", build, f"-DSDK={prefix}",
+                        "-DCMAKE_BUILD_TYPE=Debug"], check=True)
+        subprocess.run(["cmake", "--build", build, "--config", "Debug", "--parallel", "3"], check=True)
+        env = dict(os.environ, PATH=str(prefix / "bin") + os.pathsep + os.environ.get("PATH", ""))
+        subprocess.run(["ctest", "--test-dir", build, "-C", "Debug", "--output-on-failure",
+                        "--no-tests=error", "--timeout", "30"], check=True, env=env)
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="docs.py",
@@ -424,6 +464,8 @@ def main(argv=None) -> int:
     html_check = html_sub.add_parser("check", help="verify pages, local links, and assets")
     html_check.add_argument("html_directory", type=Path)
     sub.add_parser("api-check", help="fail if docs reference Aria API symbols that do not exist in the headers")
+    examples = sub.add_parser("examples", help="compile and run examples against an installed SDK")
+    examples.add_argument("prefix", type=Path)
     doxygen_parser = sub.add_parser("doxygen", help="install the pinned Doxygen generator")
     doxygen_parser.add_argument("destination", type=Path)
     args = parser.parse_args(argv)
@@ -433,6 +475,8 @@ def main(argv=None) -> int:
         return html_main([args.html_command, str(args.html_directory)])
     if args.command == "api-check":
         return api_check_main([])
+    if args.command == "examples":
+        return check_examples(args.prefix)
     if args.command == "doxygen":
         return doxygen_main([str(args.destination)])
     return 2

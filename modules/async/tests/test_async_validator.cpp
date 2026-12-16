@@ -32,6 +32,26 @@ using namespace aria::async;
 
 namespace {
 
+TEST_CASE("E-23: validator preserves graph cycle classification and recovers") {
+    InlineExecutor ui;
+    InlineExecutor worker;
+    Property<int> field{0};
+    Validator<int> check{field, "quantity"};
+    AsyncValidator<int> driver{ui, worker, [](int value, CancellationToken) -> Task<AsyncRuleResult> {
+        if (value == 0) { throw CircularDependencyError("rule cycle"); }
+        co_return AsyncRuleResult::passed();
+    }};
+    auto connection = driver.attach_to(check, field);
+    const auto error = check.state().get().first_error().value_or(Error{});
+    CHECK(error.kind == ErrorKind::GraphCycle);
+    const bool cause_kept = error.inner && error.message == "rule cycle" && error.source == "Graph";
+    CHECK(cause_kept);
+    CHECK(error.key.field_path == "quantity");
+    field.set(1);
+    const auto state = check.state().get();
+    CHECK((state.valid && !state.pending));
+}
+
 // Simple fetcher counter.
 struct AVCounter {
     std::atomic<int>  fires{0};

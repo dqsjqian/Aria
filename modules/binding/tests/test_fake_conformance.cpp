@@ -5,7 +5,7 @@
 // This file's sole purpose is to demonstrate that `FakeAdapter` fully
 // satisfies the shared contract defined in
 // `aria/binding/testing/adapter_conformance.hpp`. The same file is what
-// every future platform adapter (AppKit / UIKit / JNI / WASM / ...)
+// each platform adapter (AppKit / UIKit / JNI / ...)
 // should author as its first test.
 
 #include "aria/binding/testing/adapter_conformance.hpp"
@@ -59,6 +59,13 @@ struct FakeHarness {
         FakeAdapter::user_click(static_cast<FakeView&>(v));
     }
 };
+
+TEST_CASE("Fake adapter: diagnostic identity matches the view kind") {
+    const FakeAdapter adapter;
+    const FakeView view;
+    CHECK(adapter.platform_name() == view.kind());
+    CHECK(adapter.platform_name() == "fake");
+}
 
 }  // namespace
 

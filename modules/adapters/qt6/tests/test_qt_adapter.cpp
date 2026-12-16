@@ -10,10 +10,13 @@
 #include "aria/binding/binding_engine.hpp"
 #include <QLabel>
 #include <QLineEdit>
-#include <QPushButton>
+#include <QPlainTextEdit>
 #include <QProgressBar>
+#include <QPushButton>
 #include <QScrollBar>
 #include <QSpinBox>
+#include <QTextCursor>
+#include <QTextEdit>
 
 using namespace aria;
 using namespace aria::adapters::qt6;
@@ -46,6 +49,45 @@ TEST_CASE("QtAdapter: text round-trip on QLineEdit") {
     input.setText("bob");
     CHECK(hits == 1);
     CHECK(captured == "bob");
+}
+
+TEST_CASE("QtAdapter: two-way line edits preserve the insertion point and undo") {
+    QLineEdit input;
+    Property<std::string> text{"abcd"};
+    auto adapter = std::make_shared<QtAdapter>();
+    binding::BindingEngine engine(adapter);
+    engine.bind_text(text, adapter->view_for(&input));
+
+    input.setCursorPosition(2);
+    input.insert(QStringLiteral("X"));
+    CHECK(text.get() == "abXcd");
+    CHECK(input.cursorPosition() == 3);
+    CHECK(input.isUndoAvailable());
+    input.undo();
+    CHECK(text.get() == "abcd");
+    text.set("next");
+    CHECK(input.text() == QStringLiteral("next"));
+}
+
+TEST_CASE_TEMPLATE("QtAdapter: document edits survive a two-way echo", Editor,
+                   QPlainTextEdit, QTextEdit) {
+    Editor input;
+    Property<std::string> text{"abcd"};
+    auto adapter = std::make_shared<QtAdapter>();
+    binding::BindingEngine engine(adapter);
+    engine.bind_text(text, adapter->view_for(&input));
+
+    auto cursor = input.textCursor();
+    cursor.setPosition(2);
+    input.setTextCursor(cursor);
+    input.insertPlainText(QStringLiteral("X"));
+    CHECK(text.get() == "abXcd");
+    CHECK(input.textCursor().position() == 3);
+    CHECK(input.document()->isUndoAvailable());
+    input.undo();
+    CHECK(text.get() == "abcd");
+    text.set("next\nline");
+    CHECK(input.toPlainText() == QStringLiteral("next\nline"));
 }
 
 TEST_CASE("QtAdapter: bool round-trip on QCheckBox") {

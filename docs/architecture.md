@@ -1,11 +1,47 @@
 # Architecture
 
-This document explains the design principles behind aria.
+Aria exists to give everyone the power to build software of their own. The
+first version might start with a conversation. The next one must still be a
+normal C++23 project that another person can read, test and change.
+
+[Maintenance policy](ROADMAP.md) · [Architecture diagram](marketing/images/aria-arch.svg)
+
+## The Aria principle: one core, many ways in
+
+**业务是内核，交互是入口。界面可以没有，规则只写一次。**
+
+The application is defined by the decisions it makes, not by a screen.
+A host sends an intent and observes a result. It can be a CLI, an AI tool,
+a batch job, or a native window. A host does not have to implement `IView`.
+
+| Host | Input | Output | Additional requirements |
+|---|---|---|---|
+| CLI / automation | Arguments or stdin | stdout, stderr and exit status | None beyond `aria::core` for reactive commands |
+| In-process agent or job | Typed call | Result or subscription | Application controls permissions and lifetime |
+| Native UI | Gesture, edit or selection | Native controls | Binding and the selected adapter |
+| Web UI | HTTP actions | REST / SSE | Optional HTTP host and Mira |
+
+- **Intent in.** Parse arguments or translate a gesture into a user action.
+  Layout, keyboard behavior, focus, animation and accessibility stay native.
+- **Decide once.** Shared C++ owns identity, validation, state transitions,
+  persistence decisions, cancellation and recovery. Keep platform APIs behind
+  services. A plain class is enough; opt into lifecycle helpers when useful.
+- **State out.** The core publishes observable values and available actions.
+  Views render them, never carrying a second copy of a business rule.
+
+For example, a native dialog asks whether to save an edited note. The shared
+core decides whether navigation is allowed, keeps the draft on write failure
+and selects the next note only on success or explicit discard. A different
+platform can use an inline prompt without rewriting any of those rules.
+
+**Design test:** Can the application finish that interaction in a test without
+creating a window? Can a second host use the same test without copying a
+branch? If not, examine the boundary before adding a framework abstraction.
 
 ## Design goals
 
-1. **One core, multiple UI hosts.** Share application logic across desktop,
-   Android JNI, iOS UIKit, and browser clients through the HTTP adapter.
+1. **One core, optional hosts.** Use the logic directly, from a CLI, or through
+   desktop, Android JNI, iOS UIKit and browser adapters.
 2. **Explicit dependencies.** Core templates link the compiled `aria::abi`
    foundation. Add `runtime`, `binding`, and platform adapters as needed.
 3. **Defined binary boundaries.** Shared modules use the same foundation and
@@ -47,7 +83,7 @@ This document explains the design principles behind aria.
 The diagram above shows the base layers and adapters. Two independent optional
 capabilities sit alongside the adapters: `aria::i18n` links core for catalogs,
 locale state and reactive text bindings; `aria::app` links binding and
-runtime for module registries, ViewModel factories, contributions and slots.
+runtime for module registries, feature factories, contributions and slots.
 Neither requires a platform adapter, a JSON package or networking. See
 [Localization and Application Composition](guide/application-composition.md)
 for ownership, lookup, registration and migration contracts.
@@ -185,12 +221,9 @@ modern browser without a build step.
 
 This adapter is the **right shape for "C++ stays on a server, browser
 is a thin client"** — desktop apps with a web admin panel, headless
-services with a debug UI, local debug dashboards. The (still-planned)
-WASM adapter is reserved for the **opposite shape** — "C++ runs inside
-the browser sandbox" — and is subject to hard sandbox constraints
-(CORS, no native sockets, no thread preemption, OPFS-only storage)
-that make it unsuitable for many real workloads. See
-[RFC 0001](rfc/0001-http-adapter.md) for the protocol design.
+services with a debug UI, local debug dashboards. Aria does not ship a
+browser-resident C++ runtime. See
+[HTTP and SSE](guide/adapters/http.md) for the current protocol and a compiled example.
 
 ## Subscription safety
 
@@ -332,7 +365,7 @@ Taken together these rules guarantee:
 
 ### Binding-engine lifetimes
 
-`BindingEngine` sits between the ViewModel side (`Property`, `Command`)
+`BindingEngine` sits between the feature side (`Property`, `Command`)
 and the platform view side (`IView`). It takes responsibility for one
 of those two sides only:
 
@@ -342,12 +375,10 @@ of those two sides only:
   erased, so no later `prop.on_changed` callback ever dereferences a
   dead view. Destroying the engine releases every bucket in one shot.
 - **Source lifetime is handled by the caller.** The engine captures
-  `Property` and `Command` by reference, and expects the owning
-  ViewModel (or whatever scope holds them) to outlive the bindings.
-  The idiomatic shape is that the engine is a member of a `ViewModel`
-  or a sibling scope object, so both sides die together. If you need
-  the Property / Command to outlive the engine, call `engine.clear()`
-  (or destroy the engine) before releasing them.
+  `Property` and `Command` by reference. Keep the feature alive until
+  the host calls `engine.clear()` or destroys its engine. Declare the engine
+  after its sources so reverse member destruction disconnects it first.
+  Never require an engine just to execute a command.
 
 ## Future work
 
@@ -355,7 +386,6 @@ Expansion follows the concrete-consumer triggers in the [roadmap](ROADMAP.md):
 
 - Swift/SwiftUI integration when a consumer justifies validating C++ interop
   or Objective-C++ bridging against Aria's templates, callbacks, and coroutines.
-- WebAssembly when a workload needs C++ computation inside the browser.
 - Reflection-based auto-binding when standard C++ reflection is available
   across supported toolchains and a concrete consumer needs it.
 
@@ -388,20 +418,16 @@ major version) without recompiling, provided:
 How this is checked today
 ------------------------
 
-There is **no** `abi-dump` job. An earlier revision of this document claimed
-one existed on tagged releases; it never did, and `scripts/` contains no such
-tool. What CI actually runs is the `abi-smoke` job: it builds with
-`ARIA_BUILD_SHARED=ON` and executes `cross_dylib_abi_smoke`, which exercises
-`IProperty<T>` across a real dylib boundary. That catches gross breakage
-(missing symbols, vtable mismatch on the smoked interfaces) but does not
-diff exported symbol sets between releases.
+The macOS CI job builds the pinned `v3.4.2` baseline and the candidate
+with the same compiler and Qt installation. `.github/scripts/check-exports.py`
+rejects missing libraries, empty symbol tables or removed exports from
+`abi`, `runtime`, `binding`, `i18n` and `qt6`. Additions are allowed.
 
-For the runtime half, `aria::abi::runtime_abi_version()` and
-`runtime_version_string()` are compiled into the library, so a host that
-loads aria dynamically can assert agreement with its headers at startup via
-`aria::abi::abi_matches_headers()`. That is the enforceable part; a genuine
-symbol-set diff on tagged releases remains unimplemented, and the guarantee
-above should be read as a maintenance intent rather than a verified property.
+The `abi-smoke` job separately exercises real shared-library boundaries for
+`IProperty<T>` and the reactive graph. Installed consumers check the loaded
+library with `aria::abi::abi_matches_headers()` and `runtime_version_string()`.
+Symbol preservation is necessary, not sufficient: changes to virtual slot
+order, object layout and calling conventions still require explicit review.
 
 The layout guarantee also assumes a consumer built with the same compiler and
 standard library as the library itself — `IViewAdapter`'s virtual signatures

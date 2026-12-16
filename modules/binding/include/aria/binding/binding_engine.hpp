@@ -65,7 +65,7 @@ namespace aria::binding {
 ///     * `DispatchPolicy::Direct` (default) — every
 ///       callback is invoked synchronously on its originating thread.
 ///       Use when every Property write and adapter callback originates
-///       on the graph/UI thread (the common single-threaded MVVM case).
+///       on the same graph/UI thread.
 ///
 ///     * `DispatchPolicy::SmartMarshal` (recommended for production) —
 ///       VM→View setters, View→VM edits and commands are invoked
@@ -403,26 +403,14 @@ public:
     // — whichever comes first. The callback runs on whatever thread tears
     // the view down (the UI thread, by the IView contract).
     //
-    // This is the async-agnostic primitive behind "view-destroy
-    // cancellation": `BindingEngine` deliberately never names an
-    // `AsyncCommand` type (it takes a plain `std::function<void()>`), so
-    // instead of teaching BindingEngine about `AsyncCommand`, callers wire
-    // the two together themselves — even though the `binding` module as a
-    // whole does link `aria-async` for `ViewModelScope` / `Navigation` —
+    // Keep binding independent of asynchronous action types (L-38.1).
+    // For an action owned by this view, capture a weak handle by value:
     //
-    //     AsyncCommand<void> load{ui, [](CancellationToken t) -> Task<void>{
-    //         co_await fetch(t);              // cooperative cancel point
-    //     }};
-    //     engine.bind_command(load.trigger(), view);   // click → execute
-    //     engine.bind_view_lifetime(view, [&load]{
-    //         load.cancel_all_in_flight();    // view gone → cancel request
+    //     engine.bind_view_lifetime(view, [weak = std::weak_ptr{load}] {
+    //         if (auto action = weak.lock()) action->cancel_all_in_flight();
     //     });
     //
-    // Now navigating away mid-request (destroying the sub-view) fires the
-    // in-flight invocation's CancellationToken, so the coroutine unwinds at
-    // its next probe instead of resuming against a dead view. This closes
-    // the third lifetime axis (view-destroy) alongside the existing
-    // VM-scope and Navigator-entry cancellation. See ROADMAP P1-H.
+    // Do not cancel a shared command on behalf of just one of its views.
     //
     // Failures report through the callback boundary; teardown still completes.
     void bind_view_lifetime(IView& view, std::function<void()> on_view_destroyed) {

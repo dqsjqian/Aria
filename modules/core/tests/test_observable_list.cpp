@@ -398,14 +398,6 @@ TEST_CASE("ObservableList: ItemChanged index is consistent after move") {
 //  Contract: inserting the same shared_ptr twice
 // ═══════════════════════════════════════════════════════════════════════
 //
-// The O(1) index map keys on the raw T*, so if the *same* shared_ptr
-// (same underlying object) is inserted twice, only the LATER position
-// survives in `index_of_`. ItemChanged events for that object will
-// therefore report the later index.
-//
-// This is a deliberate trade-off: keeping a multi-map would make every
-// insertion / removal more expensive for a rare edge case. The same
-// limitation exists in most list-model-style APIs across other MVVM
 // Each occurrence reports its own replay index, while index_of identifies
 // the last surviving occurrence of the logical object.
 TEST_CASE("ObservableList: repeated handles report every valid occurrence") {

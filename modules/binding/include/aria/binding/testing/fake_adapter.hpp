@@ -49,7 +49,7 @@ struct FakeView : public IView {
 /// Adapter that talks to FakeView.
 class FakeAdapter : public IViewAdapter {
 public:
-    [[nodiscard]] std::string_view platform_name() const noexcept override { return "Fake"; }
+    [[nodiscard]] std::string_view platform_name() const noexcept override { return "fake"; }
 
     void set_text(IView& v, std::string_view t) override {
         auto& fv = testing_detail::downcast<FakeView>(v);

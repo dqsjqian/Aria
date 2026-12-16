@@ -1,6 +1,6 @@
 # View Binding
 
-`BindingEngine` bridges the gap between C++ ViewModels and native platform views. It manages the lifecycle of every binding — VM→View and View→VM — and handles thread marshalling automatically.
+`BindingEngine` connects state and commands to controls. Use it in the graphical host, not the shared feature. A CLI or automation job can call commands and subscribe to state directly. For callbacks from other threads, configure a dispatcher and choose an explicit dispatch policy.
 
 **Include:** `#include "aria/binding/binding_engine.hpp"`
 
@@ -27,7 +27,7 @@ aria::binding::BindingEngine engine(adapter, dispatcher,
 
 ### Dispatch Policies
 
-| Policy | VM→View Path | Use Case |
+| Policy | State → View Path | Use Case |
 |--------|---------------|----------|
 | `Direct` | Synchronous, same thread | Single-threaded apps, tests |
 | `SmartMarshal` | Direct on UI thread, post from background | Production apps |
@@ -35,7 +35,7 @@ aria::binding::BindingEngine engine(adapter, dispatcher,
 
 ---
 
-## One-Way Bindings (VM → View)
+## One-Way Bindings (State → View)
 
 ### bind_text_oneway
 
@@ -100,14 +100,25 @@ engine.bind_optional_text(user, welcome_label,
 > idiomatic way to render an `AsyncCommand`'s observable properties —
 > `last_error_message` (a `Property<std::string>`) with `bind_text_projected`,
 > and `last_result` (a `Property<std::optional<R>>`) with `bind_optional_text` —
-> without teaching `BindingEngine` about coroutines. See
-> [View-Destroy Cancellation](../cookbook/07-view-destroy-cancellation.md).
+> without teaching `BindingEngine` about coroutines. Bind cancellation to
+> `bind_view_lifetime(view, callback)` if a view can disappear first (L-38.1).
+> Capture a cancellation handle, not a reference to a short-lived widget.
+> The owner must also reject stale results posted before cancellation.
+
+### Custom hosts
+
+For a new graphical toolkit wrap the native handle in `IView`, implement the
+required `IViewAdapter` operations or start with `ViewAdapterBase`, and bind
+controls on their owner thread. Release native listeners before handles expire.
+Use the shared `aria/binding/testing/adapter_conformance.hpp` suite and a real
+control to check both directions, echo suppression and view destruction (L-39).
+A console host can call commands directly and observe results without an adapter.
 
 ---
 
-## Two-Way Bindings (VM ↔ View)
+## Two-Way Bindings (State ↔ View)
 
-Two-way bindings synchronize in both directions: VM changes update the view, and user input in the view writes back to the VM.
+Two-way bindings synchronize in both directions: state changes update the view, and user input in the view writes back to the state.
 
 ### bind_text
 
@@ -164,7 +175,7 @@ engine.bind_command(open, button, "documents/report.pdf");
 
 ## Converters
 
-When the VM type doesn't match the view type, you have two options.
+When the state type doesn't match the view type, you have two options.
 
 ### One-way display: `bind_text_projected`
 
@@ -216,10 +227,10 @@ For anything else, construct a `Converter<T, U>` directly (or use
 
 ## Feedback-Loop Suppression
 
-Two-way bindings create a potential loop: VM change → view update → view callback → VM set (same value). The engine suppresses this automatically:
+Two-way bindings create a potential loop: state change → view update → view callback → state set (same value). The engine suppresses this automatically:
 
-1. When pushing a value VM→View, the engine marks the binding as "writing"
-2. The incoming View→VM callback checks this flag and skips if set
+1. When pushing a value State → View, the engine marks the binding as "writing"
+2. The incoming View → State callback checks this flag and skips if set
 3. Result: no infinite ping-pong
 
 ---
@@ -273,7 +284,7 @@ See adapter guides for platform-specific implementations:
 Every binding the engine ships, with its direction and the source types it
 accepts. Two rules explain the whole table:
 
-- **One-way (VM→View) bindings accept any read-only reactive source** —
+- **One-way (State → View) bindings accept any read-only reactive source** —
   `Property<T>` *or* `Computed<T>` (formally, anything satisfying
   `aria::ReadOnlyReactive`). A derived value needs no mirror property.
 - **Two-way bindings accept `Property<T>` only.** A `Computed` has no
@@ -285,36 +296,36 @@ accepts. Two rules explain the whole table:
 | Method | Direction | Source | View channel |
 |--------|-----------|--------|--------------|
 | `bind_text` | Two-way | `Property<string>` | text input |
-| `bind_text_oneway` | VM→View | `Property<string>` / `Computed<string>` | label text |
+| `bind_text_oneway` | State → View | `Property<string>` / `Computed<string>` | label text |
 | `bind_bool` | Two-way | `Property<bool>` | checkbox / switch |
-| `bind_bool_oneway` | VM→View | `Property<bool>` / `Computed<bool>` | checkbox / switch |
+| `bind_bool_oneway` | State → View | `Property<bool>` / `Computed<bool>` | checkbox / switch |
 | `bind_int` | Two-way | `Property<int>` | spin box / slider |
-| `bind_int_oneway` | VM→View | `Property<int>` / `Computed<int>` | spin box / progress bar |
+| `bind_int_oneway` | State → View | `Property<int>` / `Computed<int>` | spin box / progress bar |
 | `bind_int64` | Two-way | `Property<int64_t>` | 64-bit numeric input |
-| `bind_int64_oneway` | VM→View | `Property<int64_t>` / `Computed<int64_t>` | 64-bit numeric display |
+| `bind_int64_oneway` | State → View | `Property<int64_t>` / `Computed<int64_t>` | 64-bit numeric display |
 | `bind_uint64` | Two-way | `Property<uint64_t>` | unsigned numeric input |
-| `bind_uint64_oneway` | VM→View | `Property<uint64_t>` / `Computed<uint64_t>` | unsigned numeric display |
+| `bind_uint64_oneway` | State → View | `Property<uint64_t>` / `Computed<uint64_t>` | unsigned numeric display |
 | `bind_float` | Two-way | `Property<float>` | slider / opacity |
-| `bind_float_oneway` | VM→View | `Property<float>` / `Computed<float>` | slider / opacity |
+| `bind_float_oneway` | State → View | `Property<float>` / `Computed<float>` | slider / opacity |
 | `bind_double` | Two-way | `Property<double>` | slider / double spin box |
-| `bind_double_oneway` | VM→View | `Property<double>` / `Computed<double>` | numeric display |
+| `bind_double_oneway` | State → View | `Property<double>` / `Computed<double>` | numeric display |
 
 ### Text projection and conversion
 
 | Method | Direction | Source | Notes |
 |--------|-----------|--------|-------|
-| `bind_text_projected` | VM→View | any `ReadOnlyReactive` of `T` | renders via `T → string`; the everyday "formatted label" binding |
-| `bind_optional_text` | VM→View | any `ReadOnlyReactive` of `optional<T>` | renders `*opt` via `T → string`; `nullopt` shows `empty_text` |
+| `bind_text_projected` | State → View | any `ReadOnlyReactive` of `T` | renders via `T → string`; the everyday "formatted label" binding |
+| `bind_optional_text` | State → View | any `ReadOnlyReactive` of `optional<T>` | renders `*opt` via `T → string`; `nullopt` shows `empty_text` |
 | `bind_text_converted` | Two-way | `Property<T>` | full `Converter<T, string>`, parses text back into `T` |
-| `bind_text_converted_oneway` | VM→View | any `ReadOnlyReactive` of `T` | uses only the converter's `to_view` |
+| `bind_text_converted_oneway` | State → View | any `ReadOnlyReactive` of `T` | uses only the converter's `to_view` |
 
 ### State, commands, lifetime
 
 | Method | Direction | Source | Notes |
 |--------|-----------|--------|-------|
-| `bind_visible` | VM→View | `Property<bool>` / `Computed<bool>` | inherently one-way — the view never writes visibility back |
-| `bind_enabled` | VM→View | `Property<bool>` / `Computed<bool>` | inherently one-way |
-| `bind_command` | View→VM | `Command<Args...>` | click → `execute(args...)`; also drives `enabled` from `can_execute(args...)` |
+| `bind_visible` | State → View | `Property<bool>` / `Computed<bool>` | inherently one-way — the view never writes visibility back |
+| `bind_enabled` | State → View | `Property<bool>` / `Computed<bool>` | inherently one-way |
+| `bind_command` | View → State | `Command<Args...>` | click → `execute(args...)`; also drives `enabled` from `can_execute(args...)` |
 | `bind_view_lifetime` | — | `std::function<void()>` | fires once on view-destroy (or engine teardown); use to cancel in-flight async work |
 | `adopt` | — | `Subscription` | hands an arbitrary subscription to the view's per-view bucket, released on view-destroy |
 
@@ -325,14 +336,14 @@ accepts. Two rules explain the whole table:
 > releases anything.
 >
 > Composite labels are the common case: a binding has exactly one source, so
-> a label reading *two* values either gets a `Computed` on the ViewModel that
+> a label reading *two* values either gets a `Computed` on the feature that
 > combines them (then it is a one-line `bind_text_oneway`), or stays a manual
 > `on_changed` + `adopt`.
 
 ### Binding a derived value
 
 ```cpp
-// ViewModel
+// feature
 Property<double> bill{20.0};
 Property<int>    people{2};
 Computed<double> per_person{[this] { return bill.get() / people.get(); }};
@@ -348,7 +359,7 @@ engine.bind_text(vm.per_person, input);   // ✗ compile error: not writable
 
 ## See Also
 
-- [ViewModel →](viewmodel.md) — the VM side of the binding
+- [Feature lifecycle →](feature.md) — shared state and actions
 - [Reactive Core →](reactive-core.md) — `Property` and `Command` that bindings consume
 - [Lifecycle & Threading →](../reference/lifecycle.md) — thread-affinity and dispatch policies
 

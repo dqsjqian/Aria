@@ -30,7 +30,7 @@ worker thread   │   ThreadPool / IO / etc.     │
                 ┌──────────────────────────────┐
 graph thread    │   reactive::Graph (single)   │
 (= UI thread)   │   Property / Computed /      │
-                │   Effect / Binding / VM      │
+                │   Effect / Binding / feature      │
                 │   ObservableList writes      │  <- core converges here
                 │   AsyncCommand Property write │
                 └────────────┬─────────────────┘
@@ -109,9 +109,9 @@ coroutine works without a manual `post` provided the previous
 
 ### L-4: BindingEngine has three dispatch policies
 
-`BindingEngine` provides three VM→View routing policies. The
-**default is `Direct`** (zero overhead, assumes single-threaded
-MVVM). Production-recommended is `SmartMarshal`:
+`BindingEngine` provides three feature→View routing policies. The
+**default is `Direct`** (inline, assumes that graph and UI share one
+thread). Production-recommended is `SmartMarshal`:
 
 | Policy | Behaviour | Use case |
 |---|---|---|
@@ -119,7 +119,7 @@ MVVM). Production-recommended is `SmartMarshal`:
 | `SmartMarshal` | Inline if `dispatcher.is_main_thread()` is true, otherwise `post` to the main thread | Production; coexists with a worker pool |
 | `AlwaysPost` | Always `post` to the dispatcher | Tests that need deterministic "emit→post→update" ordering |
 
-**View→VM uses the same policy**, including scalar, converted-text and
+**View→feature uses the same policy**, including scalar, converted-text and
 command callbacks. HTTP callbacks originate on workers, so configure a real
 graph-thread dispatcher with `SmartMarshal` or `AlwaysPost`. Borrowed text is
 copied before posting. Per-view weak tokens discard queued work after clear,
@@ -260,12 +260,12 @@ graph operations (L-1 applies).
 (including those moved out of `Effect::into_subscription()`) MUST be
 destroyed on the graph thread.
 
-> **Current state**: this contract is implicit in the common pattern
-> "the VM drops its SubscriptionBag in its destructor" — VMs
-> typically live on the graph thread.
-> But there is no explicit `assert` for the destruction thread of a
-> reactive-backed handle. **P0-ε MUST add a stress fuzzer for it**
-> (an "observer-destroy-from-wrong-thread" fuzzer).
+Debug builds check the graph owner at reaction construction and before
+teardown detaches edges. A worker may request cancellation by posting the
+release to the owner; it must not perform the final release itself. The L-11
+stress case in `fuzz_reactive_reentrant_set.cpp` exercises this handoff for
+property, computed and effect subscriptions. Release builds do not marshal
+cleanup automatically.
 
 Signal-backed `Subscription` destruction is lock-protected and
 multi-thread safe.
@@ -600,7 +600,7 @@ derived state is already gone.
 
 `aria::binding::Converter<T,U>`'s View → Model channel used to be
 "`std::stoi/stod` throws → `catch(...)` → return `T{}`", which
-silently wrote `0` / `0.0` into the ViewModel on bad input — the
+silently wrote `0` / `0.0` into the feature on bad input — the
 business code couldn't tell "user typed 0" from "input is invalid".
 Sprint4-#1 promoted this into an observable, non-corrupting
 contract:
@@ -629,9 +629,9 @@ contract:
      the user converter throws is swallowed but **recorded**.
 4. **Invariants**:
    - **Model is never poisoned with a bogus default**: on bad
-     input the ViewModel keeps its previous value; the UI keeps
+     input the feature keeps its previous value; the UI keeps
      showing the user's invalid text until the adapter overwrites
-     it (or VM logic triggers a fresh `to_view` push).
+     it (or feature logic triggers a fresh `to_view` push).
    - **Never silent**: every bad-input event leaves a
      `binding.converter` record in the host's sink. Test and
      production diagnostics speak the same language.
@@ -645,47 +645,40 @@ contract:
    `modules/binding/include/aria/binding/converter.hpp` MUST yield
    zero hits — a hard CI check.
 
-### L-34: ViewModel destruction order
+### L-34: Feature destruction order
 
-`ViewModel::~ViewModel` order:
+`Feature` keeps the original 3.x type identity. At the base destructor:
 1. **Destroy hooks fire LIFO** (most recently added first); a
    throwing hook is reported via the callback-failure sink.
-2. Default member destruction: `children_` → `bag_` →
-   `on_destroy_hooks_` (already empty) → base members.
+2. The implementation releases its children and then the subscription bag.
+
+Both are alive during the hooks, but derived members are already gone. Never
+capture those members by reference in a base destroy hook. Cancel and join
+work that touches derived state before that state is destroyed.
+
+### L-35: FeatureScope cancellation timing
+
+`FeatureScope::attach(feature)` registers a base destroy hook that retains
+scope state, not the derived feature. The scope destructor and hook share a
+one-time shutdown path. The first to run requests cancellation and waits up
+to five seconds for the in-flight count to reach zero. The other does not
+repeat the wait. Cancellation callbacks run synchronously on the cancelling
+thread; a timeout is reported to the async error sink.
 
 Implications:
-- Place **active cancellation** cleanup (e.g.
-  `ViewModelScope::cancel`) in `add_destroy_hook` — don't rely on
-  default member destruction order.
-- `bag_` (SubscriptionBag) destructs AFTER hooks — so `bag_` is
-  alive when hooks run.
-- `children_` destructs AFTER hooks — children are alive when
-  hooks run.
-
-### L-35: ViewModelScope cancellation timing
-
-`ViewModelScope::attach(vm)` registers a hook via
-`add_destroy_hook`; the hook calls `keep->cancel_and_join()` to
-synchronously cancel and wait for every coroutine spawned by that
-scope to exit (with a 5-second timeout). `on_cancel` still fires
-synchronously on the VM destruction thread — its job is signal
-propagation. The "wait for every coroutine to exit" part is
-handled by `CoroutineScope`'s internal `inflight` counter +
-condition variable.
-
-Implications:
-- The hook fires while the VM is still alive (per L-34), so
-  accessing `*this` from the cancel callback is safe.
+- A base destroy hook can still use its captured scope state, not the
+  already-destroyed members of a derived feature (L-34). Cancel work that
+  borrows derived state before releasing that state.
 - A detached coroutine cancelled on a worker thread sees its
   wrapper run the final `inflight--`, wakes the condition variable,
   and unblocks the destruction thread's `cancel_and_join()`. By
-  the time the VM destructor returns, every coroutine spawned by
+  the time the feature destructor returns, every coroutine spawned by
   the scope has either exited or been recorded as a leak via the
-  async error sink — none silently outlive the VM.
+  async error sink — none silently outlive the feature.
 - A coroutine parked in an executor queue (`co_await schedule_on(ui)`)
-  does not need that queue to run when the VM is destroyed on the UI
+  does not need that queue to run when the feature is destroyed on the UI
   thread: cancellation (or `cancel_and_join`) on that thread resumes it
-  at once and the hop throws `OperationCancelled`. A VM destroyed on the
+  at once and the hop throws `OperationCancelled`. A feature destroyed on the
   UI thread therefore neither blocks on its own UI queue nor is later
   resumed into after destruction. The hop's continuation always runs on
   its target executor's thread: a cancellation from another thread leaves
@@ -786,8 +779,8 @@ Implications:
   `state` is not freed when `AsyncCommand` is.
 - Property writes from a post-destruction coroutine **still
   happen** — but the Property is a member of `state`, so no UAF.
-  However: a typical setup is "ViewModel owns AsyncCommand"; when
-  the VM destructs, the Properties (`is_executing` /
+  However: a typical setup is "feature owns AsyncCommand"; when
+  the feature destructs, the Properties (`is_executing` /
   `last_error` / `last_result`) on `state` are still alive; the
   final `co_await schedule_on(ui)` still tries to post to the
   original ui executor. A closed executor that discards the
@@ -796,7 +789,7 @@ Implications:
   destroyed is still undefined behaviour.
   > **Strong contract**: **AsyncCommand MUST die before the ui
   > executor it depends on**. The usual pattern is "ui executor
-  > as an app singleton, AsyncCommand as a VM member".
+  > as an app singleton, AsyncCommand as a feature member".
 
 Each command owns one action target. Invocation frames keep shared ownership
 of that target and their argument tuple until the action completes, including
@@ -844,11 +837,11 @@ lifetime axes (see "Three-axis cancellation" below):
   Wire it via `BindingEngine::bind_view_lifetime(view, [&]{
   resource.cancel(); })`.
 - **Scope cancellation**: if the resource's `ui`/`worker` executors are
-  owned by a `ViewModelScope`, scope teardown (L-35) drains them.
+  owned by a `FeatureScope`, scope teardown (L-35) drains them.
 
 > **Strong contract (same as L-37 A5)**: `AsyncResource` MUST die before
 > the `ui` executor it depends on. The usual pattern is "ui executor as
-> an app singleton, resource as a VM member".
+> an app singleton, resource as a feature member".
 
 ### L-38.1: Three-axis cancellation model
 
@@ -858,84 +851,41 @@ without overlap.
 
 | Axis | Owner | Trigger | Mechanism |
 |---|---|---|---|
-| **VM scope** | `ViewModelScope` | VM destroy hook (L-34/L-35) | `CoroutineScope::cancel_and_join()` |
+| **feature scope** | `FeatureScope` | feature destroy hook (L-34/L-35) | `CoroutineScope::cancel_and_join()` |
 | **Navigator entry** | `Navigator` entry | entry pop | the entry's `CancellationSource` |
 | **View destroy** | the `IView` | native handle released → `IView::on_destroy` | `BindingEngine::bind_view_lifetime(view, cb)` runs `cb` once |
 
-The view-destroy axis is the one a naive MVVM framework misses: a user
-navigates away from a *sub-view inside a still-living page* (so neither
-the VM nor the Navigator entry is torn down), yet an in-flight
-`AsyncCommand` / `AsyncResource` is still running and would resume
-against a dead view. `bind_view_lifetime` closes it:
+A subview can disappear while its feature and navigation entry remain active.
+For a command dedicated to that view, let the owner retain the command and
+capture only a weak pointer in the cleanup callback:
 
 ```cpp
-AsyncCommand<void> load{ui, [](CancellationToken t) -> Task<void> {
-    co_await fetch(t);                       // cooperative cancel point
-}};
-engine.bind_command(load.trigger(), view);  // click → execute
-engine.bind_view_lifetime(view, [&load]{
-    load.cancel_all_in_flight();             // view gone → cancel request
+engine.bind_view_lifetime(view, [weak = std::weak_ptr{load}] {
+    if (auto action = weak.lock()) action->cancel_all_in_flight();
 });
-
-// AsyncResource uses the same hook:
-engine.bind_view_lifetime(view, [&resource]{ resource.cancel(); });
 ```
 
-**Layering note**: `BindingEngine` itself is deliberately async-agnostic —
-`bind_view_lifetime` takes a plain `std::function<void()>` and the engine
-never reaches into `AsyncCommand`. (The `binding` module *does* link
-`aria-async`, because sibling facilities like `ViewModelScope` and
-`Navigation` need coroutine cancellation primitives; but the binding engine
-and its `bind_*` methods stay free of any async type.) So the host wires the
-async side in one explicit line rather than the engine reaching into
-`AsyncCommand`. There is no async-aware `bind_*` overload on the engine; if
-one were ever wanted it would belong to a layer above (the app, or a future
-`aria-app` umbrella), not to `BindingEngine`. See ROADMAP P1-H.
+`load` is a shared pointer to an `AsyncCommand`. The hook fires once, on view
+teardown or binding cleanup, whichever comes first. It requests cancellation
+of started invocations, not a permanent shutdown. Do not cancel other views'
+work on a shared command. The same weak-owner pattern works with
+`AsyncResource::cancel()`. Binding itself only takes a callback (L-37).
 
 ### L-39: Adapter platform_name and unsupported-widget diagnostics
 
-`IViewAdapter` implementations MUST honour two invariants:
+**L-39.1 — Platform identity.** `platform_name()` MUST return a stable
+lowercase ID matching `IView::kind()`. Trace filters depend on this exact
+string: `qt6`, `appkit`, `uikit`, `android`, `http` or `fake`. The test
+adapter follows the same rule as the native adapters.
 
-1. **`platform_name()` is a stable lowercase id** that exactly
-   matches `IView::kind()` (Qt6→`"qt6"` / AppKit→`"appkit"` /
-   UIKit→`"uikit"` / Fake→`"fake"`). Trace events and log filters
-   route on this string — case drift breaks "filter diagnostics by
-   platform" regexes. New adapters MUST follow the lowercase id
-   rule.
-2. **Unsupported widgets MUST warn**: `set_*` / `get_*` /
-   `on_*_changed` / `on_click` / `set_visible` / `set_enabled`,
-   when handed a widget class outside the adapter's support
-   matrix, MUST first call the adapter-internal
-   `warn_unsupported_(op, native)` helper (writing through
-   `aria::runtime::Logger::warn` under the `qt_adapter` /
-   `appkit_adapter` / `uikit_adapter` category), then return
-   safely with a zero subscription / default value / no-op.
-
-**Why warn is NOT rate-limited**: the unsupported branch only
-fires when "the user bound the wrong widget" — that's a real
-diagnostic signal. Throttling it would erase the difference
-between the first and the ten-thousandth occurrence and wipe out
-its diagnostic value. Adapters are hot paths only on the
-"matched widget" branch — that path bypasses the warn helper.
-
-**Why all three adapters must be symmetric**:
-- A cross-platform ViewModel test can verify Qt6 / AppKit / UIKit
-  with one body of host code; the warn-string format
-  (`<op>: no binding path for widget|view class '<cls>'`) must
-  match across platforms.
-- The legacy AppKit / UIKit pattern of
-  `if (![o isKindOfClass:...]) return {};` (silent early return)
-  is exactly the kind of "dark hole" a top-tier framework must
-  not have — a developer who mis-binds a widget sees no UI
-  response and a clean log, making diagnosis very expensive. The
-  new contract pins this diagnostic path so that "mis-bind" shows
-  up in the logs immediately.
-
-**Type recognition**:
-- Qt6 side uses `o->metaObject()->className()` to obtain the
-  widget class name.
-- AppKit / UIKit side uses `<objc/runtime.h>`'s
-  `object_getClassName(o)` — no ARC dependency, no cost.
+**L-39.2 — Unsupported controls.** For an unsupported widget, getters,
+setters and event bindings MUST warn on each attempt and return a safe
+default, no-op or empty subscription. Supported operations bypass that path.
+`ViewAdapterBase` provides `report_unsupported`. Qt, AppKit and UIKit use
+`warn_unsupported_` and the matching `<platform>_adapter` log category.
+Keep the message format `<op>: no binding path for widget|view class '<cls>'`.
+Use `metaObject()->className()` on Qt or `object_getClassName(o)` on Apple
+platforms. A silent return hides binding mistakes.
 
 ---
 
@@ -987,7 +937,7 @@ mis-ordering.
 | # | Anti-pattern | Consequence | Correct approach |
 |---|---|---|---|
 | A1 | `prop.set(x)` from a worker thread | Debug trips `assert_on_graph_thread`; Release is undefined | First `co_await schedule_on(ui)` |
-| A2 | Reactive `Subscription` destructed off the graph thread | Node detach happens on the wrong thread, can race graph internals | Destruct on the graph thread (e.g. destroy the VM there) |
+| A2 | Reactive `Subscription` destructed off the graph thread | Node detach happens on the wrong thread, can race graph internals | Destruct on the graph thread (e.g. destroy the feature there) |
 | A3 | Multi-node cycle: Effects/Computeds writing each other's read source (A→B→C→A) | After repeated rounds with no new nodes: `CircularDependencyError` | Redesign the dependency direction; use `peek` to read prior frame |
 | A3b | An Effect body does `prop.set(prop.get()+condition)` writing its own read source | Does NOT trigger a cycle (the clear_sources pattern dodges it), but every external write makes `fn` run twice — once from the external write, once from the Effect's own set in the next round. Can violate user expectations | Use `peek()`, or an explicit idempotent guard, or redesign |
 | A4 | Touching derived-class members in an `IView::~IView` handler | Derived has already destructed → UAF | Call `fire_destroy_()` early in the native destructor |
@@ -1001,19 +951,21 @@ mis-ordering.
 
 ---
 
-## 5. Mapping to the P0-ε reliability stress suite
+## 5. Reliability stress suite
 
-P0-ε must add a fuzzer for each of the contracts below:
+The `aria_fuzz` executable builds these sources from `modules/core/fuzz/`.
+Nightly sets `ARIA_FUZZ_ITERS=1000000` for the main loops. Costly auxiliary
+schedules have explicit caps; the budget is not a count of real threads.
 
-| Invariant | Fuzzer | Goal |
+| Invariant | Source | Check |
 |---|---|---|
-| L-13 unsubscribe-during-emit | `signal_unsubscribe_during_emit_fuzzer` | 1M emits × random disconnects, no UAF / no missed disconnect |
-| L-17 dynamic dependencies | `computed_dynamic_dep_fuzzer` | 1M random branch flips, no ghost subscriptions |
-| L-20 set during reactive flush | `reactive_reentrant_set_fuzzer` | Recursive set depth ≤ 50, eventually stable or `CircularDependencyError` |
-| L-32 binding view-destroy race | `binding_view_destroy_race_fuzzer` | 1M emit-vs-destroy interleavings, no UAF |
-| L-31 list mutation storm | `observable_list_mutation_storm_fuzzer` | 1M random insert/remove/move/replace, listeners stay consistent |
-| L-36 structured concurrency | `coroutine_scope_drain_fuzzer` | 1M launch/cancel/join interleavings; no missed callback, no missed accounting, `inflight_count` converges to 0 |
-| L-37 async command cancel/dtor race | `async_command_dtor_fuzzer` | 1M dtor-vs-execute interleavings, no UAF / no leaked coroutine |
+| L-13 unsubscribe during emit | `fuzz_signal_unsubscribe_during_emit.cpp` | No missed disconnect or use after free |
+| L-17 dynamic dependencies | `fuzz_computed_dynamic_dep.cpp` | No ghost subscriptions after a branch switch |
+| L-20 reactive flush | `fuzz_reactive_reentrant_set.cpp` | Stabilize or throw `CircularDependencyError` |
+| L-32 view teardown | `fuzz_binding_view_destroy_race.cpp` | No writes into dead views |
+| L-31 list mutation | `fuzz_observable_list_mutation_storm.cpp` | Event-driven mirror matches the source |
+| L-36 structured concurrency | `fuzz_coroutine_scope_drain.cpp` | Launch, cancel and join converge to zero in-flight tasks |
+| L-37 command teardown | `fuzz_async_command_dtor.cpp` | Synchronous accounting plus 5,000 queued and suspended schedules each |
 
 Any failure here = **contract break**. Fix the code, not the test.
 

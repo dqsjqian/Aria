@@ -38,6 +38,7 @@
 #pragma once
 
 #include "aria/async/cancellation.hpp"
+#include "aria/async/detail/action_failure.hpp"
 #include "aria/async/executor.hpp"
 #include "aria/async/task.hpp"
 #include "aria/error.hpp"
@@ -142,11 +143,7 @@ Task<void> async_validator_run_one_(
         // Superseded runs are discarded by the same generation guard below.
         cancelled = true;
     } catch (...) {
-        // V-3 -- arbitrary throws map to AsyncFailure under the
-        // validator's source tag. The error message follows
-        // error-model.md E-13 (What/Where/How).
-        failure = ::aria::Error::from_exception(
-            std::current_exception(), "AsyncValidator");
+        failure = action_failure(std::current_exception(), "AsyncValidator");
     }
 
     if (self->gen.load(std::memory_order_acquire) != my_gen) co_return;

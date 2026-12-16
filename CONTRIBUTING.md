@@ -5,10 +5,9 @@ build, test, and submit changes.
 
 ## Ground rules
 
-- **Framework first.** Per `docs/ROADMAP.md`, core contracts (reactive,
-  async, binding, validation, derived collections, lifecycle, error model,
-  diagnostics) must stay A-grade before adapter surface grows. New features
-  land behind a pinned contract + tests, not ahead of them.
+- **Maintenance first.** Follow the [3.5 maintenance policy](docs/ROADMAP.md).
+  Include a reproducer, the affected contract and a regression test. Preserve
+  existing SDK consumers. Keep application-specific features in applications.
 - **No new external runtime dependency** in the core/runtime/binding layers.
   Adapter dependencies must be versioned and SHA256-pinned through
   `cmake/ariaFetchPinned.cmake`.
@@ -109,9 +108,10 @@ ARIA_FUZZ_ITERS=200000 ./build/flavors/asan/bin/aria_fuzz
 
 ## Submitting changes
 
-1. Open an issue first for design changes (an RFC under `docs/rfc/` for
-   anything that crosses a module boundary, changes the ABI, or replaces a
-   load-bearing third-party choice — see `docs/rfc/README.md`).
+1. Open an issue first for design changes. For a new module, cross-module
+   protocol, ABI change or foundational dependency replacement, include a
+   proposal with motivation, alternatives, compatibility, tests and rollback.
+   Keep the accepted decision in the relevant guide or contract.
 2. Keep PRs focused; one logical change per PR.
 3. Ensure `ctest --output-on-failure` is green; note which toolchain(s) you
    ran.

@@ -314,7 +314,7 @@ If the graph detects a cycle (A → B → A), it throws `aria::CircularDependenc
 
 ## See Also
 
-- [ViewModel →](viewmodel.md) — `Property` and `Computed` in the context of a ViewModel
+- [Feature lifecycle →](feature.md) — `Property` and `Computed` in a feature
 - [Collections →](collections.md) — `ObservableList<T>` and derived views
 - [Validation →](validation.md) — `Validator<T>` built on top of `Property`
 - [Diagnostics Protocol →](../reference/diagnostics.md) — trace events from the reactive graph

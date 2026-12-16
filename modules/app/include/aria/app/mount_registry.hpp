@@ -1,7 +1,7 @@
 #pragma once
 
 #include <aria/app/extension_registry.hpp>
-#include <aria/binding/view_model.hpp>
+#include <aria/binding/feature.hpp>
 
 #include <string>
 #include <typeindex>
@@ -10,13 +10,13 @@ namespace aria::app {
 
 struct Mounted {
     std::string provider_id;
-    std::shared_ptr<aria::binding::ViewModel> vm;
+    std::shared_ptr<aria::binding::Feature> vm;
 };
 
 template<class Context>
 class MountRegistry {
 public:
-    using Factory = std::function<std::shared_ptr<aria::binding::ViewModel>(Context&)>;
+    using Factory = std::function<std::shared_ptr<aria::binding::Feature>(Context&)>;
     explicit MountRegistry(Context& context) : context_(context) {}
     [[nodiscard]] aria::Subscription provide(std::string slot, std::string provider_id, Factory factory) {
         if (slot.empty() || provider_id.empty() || !factory)

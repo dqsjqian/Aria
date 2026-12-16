@@ -61,6 +61,11 @@ jobs:
       - name: Build
         run: cmake --build build/flavors/release -j
 
+      - name: Compile and run the README and guide examples against the installed SDK
+        run: |
+          cmake --install build/flavors/release --prefix "$RUNNER_TEMP/aria-guide-sdk"
+          python scripts/docs.py examples "$RUNNER_TEMP/aria-guide-sdk"
+
       - name: Real benchmark scenario CLI smoke
         run: |
           python scripts/bench.py scenarios --bin-dir build/flavors/release/bin \
@@ -107,6 +112,20 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: ctest --test-dir build/flavors/qt --output-on-failure
+
+      - name: Compare shared exports with the last pre-maintenance SDK
+        run: |
+          baseline="$RUNNER_TEMP/aria-abi-baseline"
+          git fetch --depth=1 origin refs/tags/v3.4.2:refs/tags/v3.4.2
+          test "$(git rev-parse 'v3.4.2^{commit}')" = c5a1649e9e04f4b7060b50bfb9b3bfee2261a452
+          mkdir -p "$baseline"
+          git archive v3.4.2 | tar -x -C "$baseline"
+          cmake -S "$baseline" -B "$baseline/build/compare" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DARIA_BUILD_TESTS=OFF -DARIA_BUILD_BENCHMARK=OFF \
+            -DARIA_BUILD_SHARED=ON -DARIA_BUILD_QT6=ON -DARIA_BUILD_I18N=ON -DARIA_BUILD_APP=ON \
+            -DCMAKE_PREFIX_PATH=$(brew --prefix qtbase)
+          cmake --build "$baseline/build/compare" --parallel 3
+          python .github/scripts/check-exports.py "$baseline/build/compare/bin" build/flavors/qt/bin
 
       - name: Configure (AppKit)
         run: |

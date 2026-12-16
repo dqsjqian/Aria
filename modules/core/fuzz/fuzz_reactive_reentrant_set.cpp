@@ -18,13 +18,47 @@
 
 #include <doctest/doctest.h>
 
+#include "aria/async/executor.hpp"
 #include "aria/property.hpp"
+#include <algorithm>
+#include <memory>
+#include <thread>
 #include "aria/reactive/effect.hpp"
 #include "aria/reactive/graph.hpp"
 #include "fuzz_support.hpp"
 
 using namespace aria;
 using namespace aria::reactive;
+
+TEST_CASE("L-11 fuzz: worker requests release, owner detaches the observer") {
+    async::MainThreadExecutor owner;
+    fuzz::Rng rng{fuzz::seed(0x11'AC'71)};
+    Property<int> source{0};
+    Computed<int> doubled{[&] { return source.get() * 2; }};
+    const auto steps = std::min(fuzz::iters(), std::size_t{256});
+    for (std::size_t i = 0; i < steps; ++i) {
+        int calls = 0;
+        auto observe = [&](int) { ++calls; };
+        auto handle = std::make_shared<Subscription>();
+        switch (rng.u32(0, 2)) {
+        case 0: *handle = source.on_changed(observe); break;
+        case 1: *handle = doubled.on_changed(observe); break;
+        default: *handle = Effect{[&] { observe(source.get()); }}.into_subscription(); break;
+        }
+        const int initial = calls;
+        // The worker only posts a request. The last graph reference must be
+        // released by the callback, not by the worker's capture destructor.
+        std::thread worker{[&owner, handle] {
+            owner.post([handle] { handle->release(); });
+        }};
+        source.set(source.get() + 1);
+        worker.join();
+        owner.drain();
+        source.set(source.get() + 1);
+        CHECK_FALSE(handle->active());
+        CHECK(calls == initial + 1);
+    }
+}
 
 TEST_CASE("L-20 fuzz: acyclic re-entrant writes always stabilise") {
     fuzz::Rng rng{fuzz::seed(0xF1'00'5E7'20)};

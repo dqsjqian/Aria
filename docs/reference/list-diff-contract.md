@@ -6,9 +6,8 @@
 > (`ObservableList<T>` / `FilteredList<T>` / `SortedList<T>` /
 > `MappedList<S,T>` and any future derived list) MUST emit
 > `ListChange<T>` events that follow this contract.
-> Any list-consuming adapter (Qt6 / AppKit / UIKit / future React
-> Native / WASM / ...) MUST interpret event streams strictly per the
-> rules below.
+> Every list consumer MUST interpret event streams according to these rules,
+> with or without an attached UI.
 >
 > Together with [`lifecycle.md`](./lifecycle.md),
 > [`api-style.md`](./api-style.md) and
@@ -16,7 +15,7 @@
 > contract document family. Every contract item is numbered `D-N` so
 > that code, tests, and the CHANGELOG can reference it directly.
 
-What a "best-in-class C++ MVVM framework" demands of its list protocol:
+To keep a list in sync across different UIs, every adapter needs these guarantees:
 
 1. **Self-contained**: every event can be interpreted in isolation,
    without scanning history.

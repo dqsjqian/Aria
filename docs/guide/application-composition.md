@@ -18,8 +18,13 @@ target_link_libraries(my_app PRIVATE aria::i18n aria::app)
 
 ## Explicit locale ownership
 
+For a live language or theme switch, keep the selection in the application
+context and derive visible values from it. Group dependent changes with
+`aria::batch` so observers never render a partially updated combination.
+Keep native fonts and colors in the host; share stable keys, not widgets.
+
 Create a `LocaleContext` for an application or a window and pass its shared
-pointer to ViewModels. There is no process-global translation backend.
+pointer to Features. There is no process-global translation backend.
 
 ```cpp
 auto catalog = std::make_shared<aria::i18n::XmlCatalog>(resource_directory, "zh-CN");
@@ -33,8 +38,8 @@ locale->set_language("zh-CN");
 ```
 
 `TextBindings` owns subscriptions. Destroy it or call `clear()` to detach them.
-It can be composed with an existing `binding::ViewModel`; no subclass or change
-to the ViewModel ABI is required. `localize(fn)` tracks reactive values read by
+It can be composed with an existing `binding::Feature`; no subclass or change
+to the Feature ABI is required. `localize(fn)` tracks reactive values read by
 the callback, including the language, catalog revision and formatting arguments.
 Keep callback captures alive for the binding lifetime. A `text()` binding also
 checks its target property's node lifetime before writing.
@@ -68,7 +73,7 @@ thread. `XmlCatalog` synchronizes its own cache, which does not make a
 `LocaleContext` safe to read from a worker. Capture a language string before
 dispatching work, or return to the UI executor before translating UI state.
 
-## Module and ViewModel ownership
+## Module and Feature ownership
 
 `ModuleRegistry<T>` stores an application-defined module object with a
 `ModuleDescriptor { id, order }`. `ordered()` is stable for equal priorities;
@@ -76,10 +81,10 @@ duplicate IDs and null module objects are rejected. A module is not required
 to own a page or inherit a framework interface. Applications keep business
 metadata such as menu labels, permissions and platform view builders.
 
-`ViewModelProvider<Context>` takes the application's context by reference:
+`FeatureProvider<Context>` takes the application's context by reference:
 
 ```cpp
-aria::app::ViewModelProvider<AppContext> views{context};
+aria::app::FeatureProvider<AppContext> views{context};
 aria::SubscriptionBag registrations;
 registrations += views.add("notes", [](AppContext& ctx) {
     return std::make_shared<NotesVm>(ctx.locale);
@@ -135,6 +140,29 @@ window presentation and concrete view construction remain outside this module.
 
 All registries, registration handles and lifecycle operations belong to one
 application thread. They do not provide thread-safe dynamic plugin unloading.
+
+## Navigation and ownership
+
+A CLI can invoke the same feature directly. For a stack-based host, include
+`aria/binding/navigation.hpp` and keep a `Navigator` on its owner thread.
+
+```cpp
+aria::binding::Navigator stack;
+auto child = std::make_shared<aria::binding::Feature>();
+stack.push(child);
+auto selected = stack.current.get();
+stack.pop();
+```
+
+A push replaces the current presentation, not the stored domain state. Use
+`Presentation::Modal` for separate dismissal and `pop_to_root()` to return
+to the root. A caller can request `push_for_result<R>`; `dismiss_with` supplies
+the result and a plain pop resolves with no value. Never block the event loop
+waiting for the result. A popped entry cancels its **entry** token independently
+of work owned by a cached feature. `register_route` and `route` map paths to
+factories; keep parsing, presentation and authorization at the host boundary.
+See [the declarations](../../modules/binding/include/aria/binding/navigation.hpp)
+for arguments, overloads and ownership.
 
 ## Migrating existing applications
 

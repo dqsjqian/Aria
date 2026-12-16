@@ -172,6 +172,43 @@ TEST_CASE("fuzz: E-20 cancellation never surfaces on AsyncCommand's error face")
     }
 }
 
+namespace {
+bool has_cycle_cause(const aria::Error& error) {
+    if (!error.inner) { return false; }
+    try {
+        std::rethrow_exception(error.inner);
+    } catch (const aria::CircularDependencyError&) {
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+bool matches_cycle_outcome(AsyncCommand<int, bool>& command, bool cycle) {
+    const auto result = command.co_execute(cycle).blocking_get();
+    if (result.error != command.last_error.get()) { return false; }
+    if (!cycle) { return result.completed() && !result.error && result.value == 42; }
+    const auto error = result.error.value_or(aria::Error{});
+    return result.failed() && error.kind == ErrorKind::GraphCycle && error.source == "Graph"
+        && error.message == "graph cycle" && has_cycle_cause(error);
+}
+}  // namespace
+
+TEST_CASE("fuzz: E-23 graph cycles survive the async command boundary") {
+    InlineExecutor ui;
+    InlineExecutor worker;
+    AsyncCommand<int, bool> command{ui, worker, [](bool cycle) -> Task<int> {
+        if (cycle) { throw aria::CircularDependencyError("graph cycle"); }
+        co_return 42;
+    }};
+    auto rng = aria::fuzz::Rng{aria::fuzz::seed(0xE2'30'01)};
+    const auto steps = std::min(aria::fuzz::iters(), std::size_t{20'000});
+    for (std::size_t i = 0; i < steps; ++i) {
+        const bool cycle = i == 0 || rng.coin(0.5);
+        REQUIRE(matches_cycle_outcome(command, cycle));
+    }
+}
+
 TEST_CASE("fuzz: E-20 cancel after failure clears, cancel after success stays clean") {
     // The two orderings that matter, pinned directly rather than left
     // to the random walk to eventually produce. `fail -> cancel` is the

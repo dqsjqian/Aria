@@ -12,8 +12,8 @@ namespace aria::runtime {
 /// Abstract main-thread dispatcher.
 ///
 /// Posts callables to be executed on the platform's main / UI thread.
-/// Concrete implementations exist for each platform (AppKit/UIKit/JNI/Qt/Emscripten),
-/// plus a generic in-process implementation for testing and console apps.
+/// Use a platform implementation for a UI host or the in-process dispatcher
+/// for tests and console programs that need asynchronous work.
 ///
 /// Inherits from `IDelayedScheduler` (and therefore from `aria::IScheduler`)
 /// so it can be used directly by `debounce` / `throttle` /

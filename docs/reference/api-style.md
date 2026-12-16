@@ -8,8 +8,8 @@
 > Every contract item is numbered `S-N` for citation in code and
 > commit messages.
 >
-> A "best-in-class C++ MVVM framework" API must satisfy three
-> overarching principles:
+> Aria APIs should be easy to discover, use and correct. Three principles
+> guide their design:
 > 1. **Consistent**: equivalent things appear in the same shape across
 >    every module.
 > 2. **Direct**: a user knows what to autocomplete BEFORE typing the
@@ -43,7 +43,7 @@ aria::*::testing::    Framework-bundled test kits    yes — for tests      —
 
 ### S-1: single public entry point
 
-**Core MVVM types are exposed under `aria::`** — users facing the
+**Shared application primitives are exposed under `aria::`** — users facing the
 core reactive API write only `aria::`:
 
 | Category | Public symbol | Notes |

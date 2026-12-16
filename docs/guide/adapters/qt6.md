@@ -56,7 +56,13 @@ auto* line_edit = view->as<QLineEdit>();
 
 ## Widget Bindings
 
-### Text (QLabel / QLineEdit / QTextEdit / QComboBox)
+### Text (QLabel / QLineEdit / QPlainTextEdit / QTextEdit / QComboBox)
+
+For editable text the adapter compares the widget's current plain text before
+writing. Typing in the middle of a line must update the bound property without
+replacing the same text, moving the caret or clearing native undo history.
+A genuinely different model value still replaces the editor contents. The
+binding represents plain text, not rich text or selection state.
 
 ```cpp
 aria::Property<std::string> name{"Alice"};

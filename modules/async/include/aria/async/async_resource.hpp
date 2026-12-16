@@ -34,6 +34,7 @@
 //     fancier semantics.
 
 #include "aria/async/cancellation.hpp"
+#include "aria/async/detail/action_failure.hpp"
 #include "aria/async/executor.hpp"
 #include "aria/async/task.hpp"
 #include "aria/async/timeout.hpp"  // TimeoutError detection in error mapping
@@ -201,8 +202,8 @@ public:
 
     /// Cancel any in-flight fetch and drop its pending write-back, WITHOUT
     /// destroying the resource. This is the third lifetime axis from the
-    /// cancellation model (see `docs/reference/lifecycle.md` L-38 and
-    /// ROADMAP P1-H): wire it to a view-destroy hook so navigating away
+    /// cancellation model (see `docs/reference/lifecycle.md` L-38.1):
+    /// wire it to a view-destroy hook so navigating away
     /// mid-request stops the coroutine from resuming against a dead view.
     ///
     ///     AsyncResource<UserProfile> profile{ui, net, fetch};
@@ -358,7 +359,7 @@ private:
                 state->error           = std::move(err);
             }
             catch (...) {
-                auto err = ::aria::Error::from_exception(ex, "AsyncResource");
+                auto err = detail::action_failure(ex, "AsyncResource");
                 if (::aria::has_trace_sink()) {
                     ::aria::publish_trace_unchecked(::aria::TraceCategory::Async,
                         ::aria::trace::Async{"AsyncResource", "failure", my_gen},

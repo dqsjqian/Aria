@@ -396,7 +396,9 @@ private:
             // Preserve severity while backfilling the owning field and
             // validation defaults for both failures and soft advisories.
             Error fixed = e;
-            fixed.kind = ErrorKind::Validation;
+            // A graph failure is not an invalid field value (E-23). Keep its
+            // original cause while still identifying the affected field.
+            if (fixed.kind != ErrorKind::GraphCycle) { fixed.kind = ErrorKind::Validation; }
             if (fixed.key.field_path.empty()) fixed.key.field_path = field_path_;
             if (fixed.source.empty()) fixed.source = "Validator";
             if (fixed.is_warning()) s.warnings.push_back(std::move(fixed));

@@ -46,7 +46,7 @@
 //
 //      #include "aria/binding/testing/adapter_conformance.hpp"
 //
-//  See docs/cookbook/08-writing-a-view-adapter.md.
+//  See docs/guide/binding.md for custom adapter examples.
 // ============================================================================
 
 #include "aria/abi/export.hpp"

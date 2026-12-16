@@ -57,12 +57,18 @@ class AutoReactionNode final : public Node, public std::enable_shared_from_this<
 public:
     explicit AutoReactionNode(std::function<void()> fn)
         : Node(NodeKind::Reaction), fn_(std::move(fn)) {
+#ifndef NDEBUG
+        graph().assert_on_graph_thread();
+#endif
         // Eager first run so that side effects fire immediately, mirroring
         // MobX's autorun / SolidJS's createEffect contract.
         (void)recompute();
     }
 
     ~AutoReactionNode() override {
+#ifndef NDEBUG
+        graph().assert_on_graph_thread();
+#endif
         // See detail::ReactionNode / Computed for the rationale: derived
         // members (`edge_pool_`) are destroyed before the `Node` base, so
         // we must detach upstream edges here, while the backing storage is

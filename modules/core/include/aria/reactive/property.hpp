@@ -56,7 +56,11 @@ namespace detail {
 class ReactionNode final : public Node, public std::enable_shared_from_this<ReactionNode> {
 public:
     explicit ReactionNode(std::function<void()> fn)
-        : Node(NodeKind::Reaction), fn_(std::move(fn)) {}
+        : Node(NodeKind::Reaction), fn_(std::move(fn)) {
+#ifndef NDEBUG
+        graph().assert_on_graph_thread();
+#endif
+    }
 
     /// Explicit destructor: see Computed for the full rationale -- derived
     /// members are destroyed before the base, so `edges_` (holding Edge
@@ -64,6 +68,9 @@ public:
     /// releases their storage; otherwise `~Node()` dereferences freed
     /// Edges via `clear_sources()`.
     ~ReactionNode() noexcept override {
+#ifndef NDEBUG
+        graph().assert_on_graph_thread();
+#endif
         retire_();
     }
 

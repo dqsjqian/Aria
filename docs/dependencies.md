@@ -6,9 +6,12 @@ object. Sources are recorded once. A missing/empty version or `"latest"` means
 latest stable when first resolved or deliberately updated; normal builds reuse
 the persisted result. Commit this file to reproduce the selection in CI.
 
-Complete usage: [English](dependency-updates.en.md) ·
-[中文](dependency-updates.zh.md). These guides cover mixed fixed/latest policies,
-selective updates, command-line overrides, offline operation and rollback.
+[中文操作指南](dependency-updates.zh.md). Keep fixed versions in the declarations;
+`--version` overrides the current invocation. Select each override with `--only`
+when updating a subset. Review the changed lock and retest consumers before
+committing it. Never edit checksums to accept unexpected bytes. On failure,
+preserve unrelated changes, restore the last good lock and rebuild the matching
+artifacts. An offline lock resolution alone is not an offline build.
 
 ## CLI and selection
 

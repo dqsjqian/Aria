@@ -8,8 +8,8 @@
 namespace aria::i18n {
 
 /// Files: root/domain/strings.xml (default language), strings_<locale>.xml.
-/// Supported UTF-8 XML subset: optional declaration/BOM, comments, <resources>,
-/// and <string name="key">plain text / entities / CDATA</string>. Nested tags,
+/// Supported UTF-8 XML subset: optional declaration/BOM, comments, `<resources>`,
+/// and `<string name="key">plain text / entities / CDATA</string>`. Nested tags,
 /// DTDs, processing instructions, other attributes and duplicate keys are errors.
 /// XML newline normalization applies; Android backslash escapes do not.
 ///

@@ -4,8 +4,8 @@ cmake_minimum_required(VERSION 3.21)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE STRING "")
 
 project(aria
-    VERSION 3.4.2
-    DESCRIPTION "Modern MVVM framework for C++23 — cross-platform, layered, coroutine-first"
+    VERSION 3.5.0
+    DESCRIPTION "Build software of your own with Aria, an industrial-grade C++23 toolkit for cross-platform apps"
     HOMEPAGE_URL "https://github.com/dqsjqian/Aria"
     LANGUAGES CXX
 )

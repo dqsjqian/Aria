@@ -196,5 +196,7 @@ This is a connection limit, not event rate limiting. Long-running custom REST
 handlers can still consume the worker pool. The default address is local;
 external deployments must provide their own authentication/network boundary.
 
-See [binding](../binding.md), the [protocol header](../../../modules/adapters/http/include/aria/adapters/http/wire_protocol.hpp)
-and [historical RFC](../../rfc/0001-http-adapter.md).
+The original RFC 0001 described protocol 1. For current behavior use this
+compiled example, the [binding guide](../binding.md) and the [protocol header](../../../modules/adapters/http/include/aria/adapters/http/wire_protocol.hpp).
+The native host owns resources; browsers exchange state and actions over REST
+and SSE. This is not an outbound client or an in-browser C++ runtime.

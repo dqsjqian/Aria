@@ -8,7 +8,7 @@ The versions below describe the current `resolved` entries in
 tracked source. An explicit source, target, SDK, or version override can select
 different components; distributors must check what their build actually uses.
 See the [dependency guide](docs/dependencies.md) and update instructions
-([中文](docs/dependency-updates.zh.md), [English](docs/dependency-updates.en.md)).
+([中文](docs/dependency-updates.zh.md), [English](docs/dependencies.md)).
 
 | Component | Current resolution | License | Use |
 |---|---|---|---|

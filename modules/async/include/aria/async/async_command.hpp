@@ -93,6 +93,7 @@
 #include "aria/async/async_command_result.hpp"
 #include "aria/async/async_error_sink.hpp"
 #include "aria/async/cancellation.hpp"
+#include "aria/async/detail/action_failure.hpp"
 #include "aria/error.hpp"
 #include "aria/property.hpp"
 #include "aria/subscription.hpp"
@@ -272,7 +273,7 @@ inline AsyncFailureClassification classify_async_exception(
         return {AsyncFailureKind::Failure, std::move(err)};
     }
     catch (...) {
-        auto err = ::aria::Error::from_exception(ex, source_tag);
+        auto err = action_failure(ex, source_tag);
         if (::aria::has_trace_sink()) {
             ::aria::publish_trace_unchecked(::aria::TraceCategory::Async,
                 ::aria::trace::Async{source_tag, "failure", 0},
@@ -580,6 +581,10 @@ public:
         co_return co_await run_to_result_(tup);
     }
 
+    /// Request cancellation of the current invocations on the graph thread.
+    /// Does not wait, disable later calls, or cancel calls not yet started.
+    void cancel_all_in_flight() { core_.cancel_all_in_flight(); }
+
     [[nodiscard]] AsyncCommandPolicy policy() const noexcept { return core_.policy; }
 
     // Public observable handles.
@@ -751,6 +756,10 @@ public:
         auto tup = std::make_shared<std::tuple<Args...>>(std::move(args)...);
         co_return co_await run_to_result_(tup);
     }
+
+    /// Request cancellation of the current invocations on the graph thread.
+    /// Does not wait, disable later calls, or cancel calls not yet started.
+    void cancel_all_in_flight() { core_.cancel_all_in_flight(); }
 
     [[nodiscard]] AsyncCommandPolicy policy() const noexcept { return core_.policy; }
 

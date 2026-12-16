@@ -1,7 +1,7 @@
 // bench_command — Property / Computed / EventBus / Container hot paths.
 //
 // The "command" name refers to the *imperative* surface — single-step
-// reads/writes that an MVVM command would issue per click. Derived
+// reads/writes that an application command would issue per click. Derived
 // list and async benches live in their own binaries (see
 // benchmark/CMakeLists.txt).
 

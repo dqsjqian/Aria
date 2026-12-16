@@ -17,8 +17,8 @@
   </filter>
 </defs>
 <rect width="2400" height="1500" fill="#f7f8fa"/>
-<text x="1200" y="108" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="66" fill="#161a26" text-anchor="middle" font-weight="700">从一个框架，长出一个应用生态</text>
-<text x="1200" y="188" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="34" fill="#6b7280" text-anchor="middle">一个 C++23 响应式 MVVM 框架，三个跨领域、跨平台的开源产品</text>
+<text x="1200" y="108" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="66" fill="#161a26" text-anchor="middle" font-weight="700">让每个人都有能力创造属于自己的软件。</text>
+<text x="1200" y="188" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="34" fill="#6b7280" text-anchor="middle">业务是内核，交互是入口。界面可以没有，规则只写一次。</text>
 <rect x="60" y="270" width="700" height="580" rx="28" fill="#ffffff" filter="url(#cardShadow)"/>
 <clipPath id="clip0"><rect x="60" y="270" width="700" height="580" rx="28"/></clipPath>
 <g clip-path="url(#clip0)"><rect x="60" y="270" width="700" height="110" fill="url(#gTools)"/></g>
@@ -72,9 +72,9 @@
 <line x1="1990.0" y1="862" x2="1990.0" y2="1005" stroke="#94a3b8" stroke-width="3"/>
 <polygon points="1990.0,1022 1977.0,995 2003.0,995" fill="#94a3b8"/>
 <rect x="60" y="1030" width="2280" height="320" rx="36" fill="url(#gBase)" filter="url(#cardShadow)"/>
-<text x="1200" y="1118" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="56" fill="#ffffff" text-anchor="middle" font-weight="700">Aria · C++23 响应式 MVVM 框架</text>
-<text x="1200" y="1182" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="32" fill="#ffffff" text-anchor="middle">一个框架 · 五个原生适配器 · 六个平台落地</text>
+<text x="1200" y="1118" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="56" fill="#ffffff" text-anchor="middle" font-weight="700">Aria · 工业级 C++23 跨平台应用开发体系</text>
+<text x="1200" y="1182" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="32" fill="#ffffff" text-anchor="middle">命令行 · 自动化 · 原生应用 · Web</text>
 <text x="1200" y="1245" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="30" fill="#ffffff" text-anchor="middle">Property · Computed · ObservableList · Command · Task&lt;T&gt; · reactive::batch</text>
-<text x="1200" y="1302" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#ffffff" text-anchor="middle" opacity="0.92">可选能力：i18n 多语言 · 模块化 · 拓展点 · 插槽 ｜ 75+ 测试 · 主版本 ABI 稳定 · MIT License</text>
-<text x="1200" y="1432" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#9ca3af" text-anchor="middle">一个框架 · 三个应用 · 一段手写 C++ 业务核心</text>
+<text x="1200" y="1302" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#ffffff" text-anchor="middle" opacity="0.92">按需接入：多语言 · 模块组合 · 扩展点 · 插槽 ｜ MIT License</text>
+<text x="1200" y="1432" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#9ca3af" text-anchor="middle">从命令行到原生应用，共用同一套业务规则</text>
 </svg>
