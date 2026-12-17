@@ -1,4 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1500" viewBox="0 0 2400 1500">
+<title>基于 Aria 的三个跨平台应用</title>
+<desc>AriaTools 工作台、AriaAgent 智能助手和 AriaRead 阅读引擎都以 Aria 为基础，按需接入各自的界面与服务。</desc>
 <defs>
   <linearGradient id="gTools" x1="0" y1="0" x2="1" y2="0">
     <stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#ef4444"/>
@@ -17,14 +19,14 @@
   </filter>
 </defs>
 <rect width="2400" height="1500" fill="#f7f8fa"/>
-<text x="1200" y="108" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="66" fill="#161a26" text-anchor="middle" font-weight="700">让每个人都有能力创造属于自己的软件。</text>
-<text x="1200" y="188" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="34" fill="#6b7280" text-anchor="middle">业务是内核，交互是入口。界面可以没有，规则只写一次。</text>
+<text x="1200" y="108" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="66" fill="#161a26" text-anchor="middle" font-weight="700">让每个人都有能力创造属于自己的软件。</text>
+<text x="1200" y="188" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="34" fill="#6b7280" text-anchor="middle">业务是内核，交互是入口。界面可以没有，规则只写一次。</text>
 <rect x="60" y="270" width="700" height="580" rx="28" fill="#ffffff" filter="url(#cardShadow)"/>
 <clipPath id="clip0"><rect x="60" y="270" width="700" height="580" rx="28"/></clipPath>
 <g clip-path="url(#clip0)"><rect x="60" y="270" width="700" height="110" fill="url(#gTools)"/></g>
-<text x="410.0" y="342" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="46" fill="#ffffff" text-anchor="middle" font-weight="700">AriaTools</text>
-<text x="410.0" y="448" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="34" fill="#c2410c" text-anchor="middle" font-weight="700">跨端工作台</text>
-<text x="410.0" y="500" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">17 个业务模块 × 4 个原生平台</text>
+<text x="410.0" y="342" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="46" fill="#ffffff" text-anchor="middle" font-weight="700">AriaTools</text>
+<text x="410.0" y="448" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="34" fill="#c2410c" text-anchor="middle" font-weight="700">跨端工作台</text>
+<text x="410.0" y="500" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">17 个模块 · Qt / iOS / Android / Web</text>
 <rect x="210.8" y="540.0" width="174.0" height="56" rx="28.0" fill="#e0e7ff"/>
 <text x="297.75" y="577.72" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="27" fill="#4f46e5" text-anchor="middle">aria-qt6</text>
 <rect x="402.8" y="540.0" width="206.5" height="56" rx="28.0" fill="#d1fae5"/>
@@ -33,38 +35,38 @@
 <text x="305.875" y="649.72" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="27" fill="#dc2626" text-anchor="middle">aria-jni</text>
 <rect x="410.9" y="612.0" width="190.2" height="56" rx="28.0" fill="#fef3c7"/>
 <text x="506.0" y="649.72" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="27" fill="#b45309" text-anchor="middle">aria-http</text>
-<text x="410.0" y="725" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">ObservableList · Computed · reactive::batch</text>
-<text x="410.0" y="770" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">热插拔 · MountRegistry · i18n</text>
+<text x="410.0" y="725" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">ObservableList · Computed · reactive::batch</text>
+<text x="410.0" y="770" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">模块装配 · MountRegistry · 多语言</text>
 <rect x="850" y="270" width="700" height="580" rx="28" fill="#ffffff" filter="url(#cardShadow)"/>
 <clipPath id="clip1"><rect x="850" y="270" width="700" height="580" rx="28"/></clipPath>
 <g clip-path="url(#clip1)"><rect x="850" y="270" width="700" height="110" fill="url(#gAgent)"/></g>
-<text x="1200.0" y="342" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="46" fill="#ffffff" text-anchor="middle" font-weight="700">AriaAgent</text>
-<text x="1200.0" y="448" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="34" fill="#0f766e" text-anchor="middle" font-weight="700">LLM Agent GUI</text>
-<text x="1200.0" y="500" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">Provider 无关 · 真流式 · 工具可视化</text>
+<text x="1200.0" y="342" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="46" fill="#ffffff" text-anchor="middle" font-weight="700">AriaAgent</text>
+<text x="1200.0" y="448" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="34" fill="#0f766e" text-anchor="middle" font-weight="700">智能助手桌面应用</text>
+<text x="1200.0" y="500" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">多模型接入 · 流式响应 · 工具调用可视化</text>
 <rect x="902.1" y="572.0" width="174.0" height="56" rx="28.0" fill="#e0e7ff"/>
 <text x="989.125" y="609.72" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="27" fill="#4f46e5" text-anchor="middle">aria-qt6</text>
 <rect x="1094.1" y="572.0" width="190.2" height="56" rx="28.0" fill="#e0e7ff"/>
 <text x="1189.25" y="609.72" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="27" fill="#0284c7" text-anchor="middle">aria-http</text>
 <rect x="1302.4" y="572.0" width="195.5" height="56" rx="28.0" fill="#fef3c7"/>
 <text x="1400.125" y="609.72" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="27" fill="#b45309" text-anchor="middle">C++23 协程</text>
-<text x="1200.0" y="725" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">DeepSeek / OpenAI / Kimi / Qwen / GLM</text>
-<text x="1200.0" y="770" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">切换模型只需改一行环境变量</text>
-<text x="1200.0" y="815" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">工具注册即插即用 · 权限默认拒绝</text>
+<text x="1200.0" y="725" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">DeepSeek / OpenAI / Kimi / Qwen / GLM</text>
+<text x="1200.0" y="770" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">通过配置切换模型，无需重新编译</text>
+<text x="1200.0" y="815" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">工具注册 · 权限审批</text>
 <rect x="1640" y="270" width="700" height="580" rx="28" fill="#ffffff" filter="url(#cardShadow)"/>
 <clipPath id="clip2"><rect x="1640" y="270" width="700" height="580" rx="28"/></clipPath>
 <g clip-path="url(#clip2)"><rect x="1640" y="270" width="700" height="110" fill="url(#gRead)"/></g>
-<text x="1990.0" y="342" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="46" fill="#ffffff" text-anchor="middle" font-weight="700">AriaRead</text>
-<text x="1990.0" y="448" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="34" fill="#7c3aed" text-anchor="middle" font-weight="700">跨平台书源引擎</text>
-<text x="1990.0" y="500" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">REST+SSE 与 SSR 双 Web 形态同源</text>
+<text x="1990.0" y="342" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="46" fill="#ffffff" text-anchor="middle" font-weight="700">AriaRead</text>
+<text x="1990.0" y="448" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="34" fill="#7c3aed" text-anchor="middle" font-weight="700">跨平台书源引擎</text>
+<text x="1990.0" y="500" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">REST/SSE 与服务端渲染共用一套内核</text>
 <rect x="1713.8" y="572.0" width="190.2" height="56" rx="28.0" fill="#fef3c7"/>
 <text x="1808.875" y="609.72" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="27" fill="#b45309" text-anchor="middle">aria-http</text>
 <rect x="1922.0" y="572.0" width="201.0" height="56" rx="28.0" fill="#ccfbf1"/>
-<text x="2022.5" y="609.72" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="27" fill="#0f766e" text-anchor="middle">QuickJS 桥</text>
+<text x="2022.5" y="609.72" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="27" fill="#0f766e" text-anchor="middle">QuickJS</text>
 <rect x="2141.0" y="572.0" width="125.2" height="56" rx="28.0" fill="#fce7f3"/>
 <text x="2203.625" y="609.72" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="27" fill="#be185d" text-anchor="middle">C++23</text>
-<text x="1990.0" y="725" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">CSS3 / XPath / JSONPath / Regex</text>
-<text x="1990.0" y="770" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">Gumbo HTML5 · nlohmann_json</text>
-<text x="1990.0" y="815" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">109 测试 · 39 REST 路由 · 零 Python</text>
+<text x="1990.0" y="725" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">CSS3 / XPath / JSONPath / Regex</text>
+<text x="1990.0" y="770" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">Gumbo HTML5 · nlohmann_json</text>
+<text x="1990.0" y="815" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#6b7280" text-anchor="middle">多源搜索 · 书架管理 · 阅读进度</text>
 <line x1="410.0" y1="862" x2="410.0" y2="1005" stroke="#94a3b8" stroke-width="3"/>
 <polygon points="410.0,1022 397.0,995 423.0,995" fill="#94a3b8"/>
 <line x1="1200.0" y1="862" x2="1200.0" y2="1005" stroke="#94a3b8" stroke-width="3"/>
@@ -72,9 +74,9 @@
 <line x1="1990.0" y1="862" x2="1990.0" y2="1005" stroke="#94a3b8" stroke-width="3"/>
 <polygon points="1990.0,1022 1977.0,995 2003.0,995" fill="#94a3b8"/>
 <rect x="60" y="1030" width="2280" height="320" rx="36" fill="url(#gBase)" filter="url(#cardShadow)"/>
-<text x="1200" y="1118" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="56" fill="#ffffff" text-anchor="middle" font-weight="700">Aria · 工业级 C++23 跨平台应用开发体系</text>
-<text x="1200" y="1182" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="32" fill="#ffffff" text-anchor="middle">命令行 · 自动化 · 原生应用 · Web</text>
+<text x="1200" y="1118" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="56" fill="#ffffff" text-anchor="middle" font-weight="700">Aria · 工业级 C++23 跨平台应用开发体系</text>
+<text x="1200" y="1182" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="32" fill="#ffffff" text-anchor="middle">命令行 · 自动化 · 原生应用 · Web</text>
 <text x="1200" y="1245" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="30" fill="#ffffff" text-anchor="middle">Property · Computed · ObservableList · Command · Task&lt;T&gt; · reactive::batch</text>
-<text x="1200" y="1302" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#ffffff" text-anchor="middle" opacity="0.92">按需接入：多语言 · 模块组合 · 扩展点 · 插槽 ｜ MIT License</text>
-<text x="1200" y="1432" font-family="Noto Sans CJK SC, Noto Sans CJK, sans-serif" font-size="28" fill="#9ca3af" text-anchor="middle">从命令行到原生应用，共用同一套业务规则</text>
+<text x="1200" y="1302" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#ffffff" text-anchor="middle" opacity="0.92">按需接入：多语言 · 模块组合 · 扩展点 · 插槽 ｜ MIT 许可证</text>
+<text x="1200" y="1432" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#9ca3af" text-anchor="middle">从命令行到原生应用，共用同一套业务规则</text>
 </svg>

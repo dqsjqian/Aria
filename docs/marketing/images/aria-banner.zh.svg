@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 352" role="img" aria-labelledby="title desc" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <title id="title">Aria · C++23 跨平台应用框架</title>
+  <desc id="desc">一套业务内核连接命令行、桌面、移动端与网页。光点沿折叠字母 A 周围的轨道流动；开启减少动态效果后，画面保持静止。</desc>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="1" y2=".4"><stop stop-color="#070e20"/><stop offset=".52" stop-color="#101637"/><stop offset="1" stop-color="#090c21"/></linearGradient>
+    <radialGradient id="aurora"><stop stop-color="#4553ef" stop-opacity=".58"/><stop offset=".6" stop-color="#4329bc" stop-opacity=".22"/><stop offset="1" stop-color="#311674" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ice" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#f5ffff"/><stop offset=".34" stop-color="#94f9fa"/><stop offset=".83" stop-color="#00b8fa"/><stop offset="1" stop-color="#1468fc"/></linearGradient>
+    <linearGradient id="iris" x1=".25" y1="0" x2=".8" y2="1"><stop stop-color="#8af9ff"/><stop offset=".4" stop-color="#5884ff"/><stop offset=".9" stop-color="#b675ff"/><stop offset="1" stop-color="#e8aaff"/></linearGradient>
+    <linearGradient id="rail"><stop stop-color="#5adcfb" stop-opacity=".08"/><stop offset=".25" stop-color="#74f6ff"/><stop offset=".52" stop-color="#7395ff"/><stop offset=".72" stop-color="#b899ff"/><stop offset="1" stop-color="#9253ff" stop-opacity=".15"/></linearGradient>
+    <linearGradient id="sheen"><stop stop-color="#47ffdc"/><stop offset=".54" stop-color="#c2f7ff"/><stop offset="1" stop-color="#f5c7ff"/></linearGradient>
+    <pattern id="stars" width="31" height="31" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="#b4caff" opacity=".19"/></pattern>
+    <filter id="blur" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="6"/></filter>
+    <g id="spark"><circle r="11" filter="url(#blur)" fill="#51e6ff"/><circle r="4.4" fill="#edffff"/></g>
+    <g id="port"><rect x="-34" y="-28" width="68" height="56" rx="15" fill="#101c3e" stroke="#7c99d0" stroke-width="1.4"/><path d="M-21-27H21" stroke="#8eecff" opacity=".66"/></g>
+    <clipPath id="bound"><rect width="1280" height="352" rx="23"/></clipPath>
+  </defs>
+  <style>.pulse{stroke-dasharray:78 922;animation:trace 8s linear infinite}.p2{animation-delay:-2.7s}.p3{animation-delay:-5.1s}.spin{transform-origin:915px 174px;animation:spin 36s linear infinite}@keyframes trace{to{stroke-dashoffset:-1000}}@keyframes spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.pulse,.spin{animation:none}}</style>
+  <g clip-path="url(#bound)">
+    <g id="background"><rect width="1280" height="352" fill="url(#night)"/><ellipse cx="916" cy="175" rx="495" ry="356" fill="url(#aurora)"/><rect x="510" width="770" height="352" fill="url(#stars)"/>
+      <g fill="none" stroke="#5366a8" stroke-opacity=".34" stroke-width="1"><path d="M542 0Q825 472 1294 303M501 340Q947 -9 1286 46M613 353Q927 14 1280 92M500 283Q1025 75 1262 0"/><circle cx="915" cy="174" r="233"/><circle cx="915" cy="174" r="237"/></g>
+    </g>
+    <g id="wordmark">
+      <g font-family="'SFMono-Regular', Consolas, monospace" font-size="17" font-weight="600" letter-spacing="3"><path d="M66 60h28" stroke="#6affda" stroke-width="3"/><text x="112" y="66" fill="#86f8e4">C++23</text><text x="215" y="66" fill="#a5afd6">/</text><text x="248" y="66" fill="#bdc8ed" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="19" letter-spacing="3">跨平台应用框架</text></g>
+      <g id="aria-wordmark" fill="#f7faff" fill-rule="evenodd" role="img" aria-label="Aria">
+        <path id="letter-A" d="M64 211 106 94H136L178 211H152L144 186H98L90 211ZM104.5 166H137.5L121 115Z"/>
+        <path id="letter-r" d="M188 211V124H211V139H212C216 128 225 122 237 122Q242 122 246 123V145Q241 144 235 144C221 144 212 153 212 168V211Z"/>
+        <g id="letter-i"><circle cx="274" cy="98" r="13"/><path d="M262 124H286V211H262Z"/></g>
+        <path id="letter-a" d="M301 150C303 132 318 122 341 122C365 122 380 133 380 155V211H357V201H356C351 209 341 213 329 213C311 213 300 203 300 187C300 170 313 161 335 159L357 157V153C357 144 351 139 340 139C331 139 325 143 324 150ZM357 173 339 175C328 176 323 180 323 186C323 193 328 196 337 196C349 196 357 189 357 179Z"/>
+      </g>
+      <path d="M67 246H490" stroke="#717aaa" stroke-opacity=".55"/>
+      <text x="65" y="294" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="32" font-weight="550" fill="#e1ebff" letter-spacing="1">一套业务内核，多种交互入口</text>
+    </g>
+    <g id="orbits" fill="none" stroke="url(#rail)" stroke-width="1.6">
+      <ellipse cx="915" cy="174" rx="307" ry="78" transform="rotate(-15 915 174)" opacity=".6"/>
+      <ellipse cx="915" cy="174" rx="307" ry="78" transform="rotate(15 915 174)" opacity=".62"/>
+      <ellipse cx="915" cy="174" rx="225" ry="117" opacity=".45"/>
+      <circle class="spin" cx="915" cy="174" r="147" stroke="#93a6ff" stroke-dasharray="1 9.26" stroke-width="4" opacity=".63"/>
+      <g stroke="url(#sheen)" stroke-linecap="round" stroke-width="3.2">
+        <ellipse class="pulse" pathLength="1000" cx="915" cy="174" rx="307" ry="78" transform="rotate(-15 915 174)"/>
+        <ellipse class="pulse p2" pathLength="1000" cx="915" cy="174" rx="307" ry="78" transform="rotate(15 915 174)"/>
+        <ellipse class="pulse p3" pathLength="1000" cx="915" cy="174" rx="225" ry="117"/>
+      </g>
+    </g>
+    <g id="core" transform="translate(915 170)">
+      <path d="M-108 91 0-110 108 91 53 91 0-12-53 91Z" fill="#3c4dff" filter="url(#blur)" opacity=".75"/>
+      <path d="M-111 92-11-98Q0-118 11-98L33-56-47 92Z" fill="url(#ice)"/>
+      <path d="M-6-105Q4-114 14-95L113 92H55L-23-55Z" fill="url(#iris)"/>
+      <path d="M-23-55 0-12-33 46-52 1Z" fill="#2343cb" opacity=".66"/>
+      <path d="M-69 63-43 16H71L100 63Z" fill="url(#sheen)"/>
+      <path d="M-69 63H-30L-47 92H-86Z" fill="#0583ee"/>
+      <path d="M71 16 113 92 63 48 47 16Z" fill="#a076ff" opacity=".7"/>
+      <path d="M-110 91-10-98Q0-116 11-98L111 90M-43 16H70" stroke="#d8faff" stroke-width="1.5" fill="none" opacity=".7"/>
+      <path d="M-118 107H118" stroke="url(#rail)"/>
+    </g>
+    <g id="lights"><use href="#spark" x="733" y="62"/><use href="#spark" x="1098" y="286"/><use href="#spark" x="1212" y="126"/><use href="#spark" x="613" y="232"/></g>
+    <g id="hosts" fill="none" stroke="#a5edff" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.8">
+      <g transform="translate(683 93)"><use href="#port"/><path d="M-17-11-6 0-17 11M0 10H16"/></g>
+      <g transform="translate(707 254)"><use href="#port"/><rect x="-18" y="-14" width="36" height="23" rx="3"/><path d="M0 10V16M-9 16H9"/></g>
+      <g transform="translate(1123 94)" stroke="#dfc6ff"><use href="#port"/><rect x="-10" y="-17" width="20" height="34" rx="4"/><path d="M-3 11H3"/></g>
+      <g transform="translate(1147 255)" stroke="#dfc6ff"><use href="#port"/><circle r="16"/><ellipse rx="7" ry="16"/><path d="M-15 0H15"/></g>
+    </g>
+  </g>
+</svg>

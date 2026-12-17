@@ -20,22 +20,42 @@ Build a command-line tool without creating a window. Add desktop and mobile inte
 
 > Start with a minimal example in [AriaTutorial](https://github.com/dqsjqian/AriaTutorial). Ask what I want to do, build a local version, and leave me the source and tests. On the next change, show the diff and check that existing data still opens.
 
-**Writing code?** Start with `aria::core`. No view, Qt, networking or model service is needed.
+**Writing code?** Build a ticket cart with `aria::core`. Tickets cost 21 CNY each, and the cart starts with one. The command changes only the quantity. The total updates automatically, without a UI or an event loop.
 
 ```cpp
 #include <aria/aria.hpp>
 #include <iostream>
 
 int main() {
-    aria::Property<int> count{0};
-    aria::Computed<int> doubled{[&] { return count.get() * 2; }};
-    auto output = doubled.on_changed([](int n) { std::cout << n << '\n'; });
-    aria::Command<int> set{[&](int n) { count.set(n); }};
-    set.execute(21);  // 42
+    constexpr int ticket_price = 21;
+    aria::Property<int> quantity{1};
+    aria::Computed<int> total{[&quantity] {
+        return ticket_price * quantity.get();
+    }};
+    aria::Command<> add_ticket{[&quantity] {
+        quantity.set(quantity.get() + 1);
+    }};
+
+    auto subscription = total.on_changed([](int amount) {
+        std::cout << amount << " CNY\n";
+    });
+    add_ticket.execute();
+    subscription.release();
+    add_ticket.execute();
+
+    std::cout << "Total: " << total.get() << " CNY\n";
+    return 0;
 }
 ```
 
-With an installed SDK, request only what you use:
+```text
+42 CNY
+Total: 63 CNY
+```
+
+The first addition triggers the callback, which prints `42 CNY`. Calling `subscription.release()` stops notifications, not the calculation. Adding another ticket no longer prints an update, but `total.get()` still returns 63 at checkout.
+
+Save the program as `main.cpp`. With an installed SDK, request only what you use:
 
 ```cmake
 find_package(aria CONFIG REQUIRED COMPONENTS core)
@@ -67,6 +87,6 @@ Target Windows, macOS, Linux, iOS and Android with platform-specific views. The 
 
 [AriaTools](https://github.com/dqsjqian/AriaTools) · [AriaAgent](https://github.com/dqsjqian/AriaAgent) · [AriaRead](https://github.com/dqsjqian/AriaRead)
 
-![Three open-source apps built with Aria](docs/marketing/images/aria-eco.svg)
+![Three open-source apps built with Aria](docs/marketing/images/aria-eco.en.svg)
 
 [Docs](docs/index.md) · [Architecture](docs/architecture.md) · [Measurements](docs/reference/performance.md) · [Maintenance policy](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contribute](CONTRIBUTING.md) · [Notices](THIRD_PARTY_NOTICES.md)

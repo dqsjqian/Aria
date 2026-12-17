@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/marketing/images/aria-banner.svg" width="100%" alt="Aria · 同一套 C++23 内核，连接命令行、桌面、移动端与 Web"></h1>
+<h1 align="center"><img src="docs/marketing/images/aria-banner.zh.svg" width="100%" alt="Aria · 同一套 C++23 内核，连接命令行、桌面、移动端与 Web"></h1>
 
 <p align="center"><strong>让每个人都有能力创造属于自己的软件。</strong><br>我们的目标：打造全球最强的工业级 C++23 跨平台应用开发体系。</p>
 
@@ -20,22 +20,42 @@
 
 > 从 [AriaTutorial](https://github.com/dqsjqian/AriaTutorial) 选一个最小示例。先问清我要解决的问题，再做一个能在本地运行的版本。保留源码和测试。第二次改需求时，先展示改动，确认旧数据仍能打开。
 
-**自己写代码？** 从 `aria::core` 开始。以下程序不需要 View、Qt、网络库或 AI 服务。
+**自己写代码？** 试试用 `aria::core` 做一个购票小程序。每张票 21 元，购物车里已有一张。加票命令只修改数量，总价会自动更新，不需要界面或事件循环。
 
 ```cpp
 #include <aria/aria.hpp>
 #include <iostream>
 
 int main() {
-    aria::Property<int> count{0};
-    aria::Computed<int> doubled{[&] { return count.get() * 2; }};
-    auto output = doubled.on_changed([](int n) { std::cout << n << '\n'; });
-    aria::Command<int> set{[&](int n) { count.set(n); }};
-    set.execute(21);  // 42
+    constexpr int ticket_price = 21;
+    aria::Property<int> quantity{1};
+    aria::Computed<int> total{[&quantity] {
+        return ticket_price * quantity.get();
+    }};
+    aria::Command<> add_ticket{[&quantity] {
+        quantity.set(quantity.get() + 1);
+    }};
+
+    auto subscription = total.on_changed([](int amount) {
+        std::cout << amount << " CNY\n";
+    });
+    add_ticket.execute();
+    subscription.release();
+    add_ticket.execute();
+
+    std::cout << "Total: " << total.get() << " CNY\n";
+    return 0;
 }
 ```
 
-已安装 SDK 的项目只需声明所用组件：
+```text
+42 CNY
+Total: 63 CNY
+```
+
+第一次加票，订阅回调打印 `42 CNY`。`subscription.release()` 取消的是通知，不是计算。第二次加票后，回调不再打印，结账时仍能通过 `total.get()` 读到 63 元。
+
+将程序保存为 `main.cpp`。已安装 SDK 的项目只需声明所用组件：
 
 ```cmake
 find_package(aria CONFIG REQUIRED COMPONENTS core)
