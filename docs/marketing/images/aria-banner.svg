@@ -21,7 +21,12 @@
     </g>
     <g id="wordmark">
       <g font-family="'SFMono-Regular', Consolas, monospace" font-size="17" font-weight="600" letter-spacing="3"><path d="M66 60h28" stroke="#6affda" stroke-width="3"/><text x="112" y="66" fill="#86f8e4">C++23</text><text x="215" y="66" fill="#a5afd6">/</text><text x="248" y="66" fill="#bdc8ed">CROSS-PLATFORM</text></g>
-      <text x="54" y="211" font-weight="750" font-size="164" letter-spacing="-10" fill="#f7faff">Aria</text>
+      <g id="aria-wordmark" fill="#f7faff" fill-rule="evenodd" role="img" aria-label="Aria">
+        <path id="letter-A" d="M64 211 106 94H136L178 211H152L144 186H98L90 211ZM104.5 166H137.5L121 115Z"/>
+        <path id="letter-r" d="M188 211V124H211V139H212C216 128 225 122 237 122Q242 122 246 123V145Q241 144 235 144C221 144 212 153 212 168V211Z"/>
+        <g id="letter-i"><circle cx="274" cy="98" r="13"/><path d="M262 124H286V211H262Z"/></g>
+        <path id="letter-a" d="M301 150C303 132 318 122 341 122C365 122 380 133 380 155V211H357V201H356C351 209 341 213 329 213C311 213 300 203 300 187C300 170 313 161 335 159L357 157V153C357 144 351 139 340 139C331 139 325 143 324 150ZM357 173 339 175C328 176 323 180 323 186C323 193 328 196 337 196C349 196 357 189 357 179Z"/>
+      </g>
       <path d="M67 246H490" stroke="#717aaa" stroke-opacity=".55"/>
       <text x="65" y="294" font-size="32" font-weight="550" fill="#e1ebff" letter-spacing="-.6">One core. Many ways in.</text>
     </g>
