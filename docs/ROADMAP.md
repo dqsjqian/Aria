@@ -1,43 +1,21 @@
-# Aria 3.5 maintenance policy
+# Aria 3.5 维护策略
 
 **让每个人都有能力创造属于自己的软件。业务是内核，交互是入口。**
 
-Starting December 16, 2026, Aria 3.5 is in maintenance. The public architecture
-is stable. There is no scheduled feature backlog. See the [changelog](../CHANGELOG.md)
-for changes and [migration guide](migration-guide.md) for compatibility.
+自 2026 年 12 月 16 日起，Aria 3.5 进入维护期。公开架构已稳定，不再安排新功能。具体变化见[版本记录](../CHANGELOG.md)，兼容性说明见[迁移指南](migration-guide.md)。
 
-## Supported boundaries
+## 支持范围
 
-- A CLI or batch process can use `aria::core` without a window, adapter, AI
-  runtime, network stack or event pump. Hosts share rules, not widget trees.
-- `Feature`, `FeatureScope` and `FeatureProvider` are optional. The original
-  3.x names and includes remain valid. Compiled ABI stays at 2. Pausing a
-  feature does not discard lifetime subscriptions.
-- Native UI remains in adapters. The Web host serves HTTP/SSE with [Mira](https://github.com/dqsjqian/Mira).
-  Client networking, persistence and deployment belong to applications.
-  [AriaTutorial](https://github.com/dqsjqian/AriaTutorial) owns full examples;
-  [AriaTools](https://github.com/dqsjqian/AriaTools) exercises integration.
+- 命令行和批处理程序可以单独使用 `aria::core`，无需窗口、适配器、AI 运行时、网络栈或事件循环。不同宿主共享业务规则，不共享控件树。
+- `Feature`、`FeatureScope`、`FeatureProvider` 均可按需选用。原有 3.x 类型名和头文件仍然有效，二进制 ABI 保持为 2。暂停功能不会丢弃与对象同寿命的订阅。
+- 原生界面由适配器接入，Web 宿主通过 [Mira](https://github.com/dqsjqian/Mira) 提供 HTTP/SSE 服务。客户端网络、持久化和部署由应用负责。完整示例放在 [AriaTutorial](https://github.com/dqsjqian/AriaTutorial)，集成验证使用 [AriaTools](https://github.com/dqsjqian/AriaTools)。
 
-## Maintenance and release criteria
+## 维护与发布条件
 
-Accept correctness, security, compatibility, packaging, documentation and
-measured performance fixes. Start with a reproducer, then a regression test.
-Protect [lifetime](reference/lifecycle.md), [error](reference/error-model.md),
-[collection](reference/list-diff-contract.md) and [diagnostic](reference/diagnostics.md)
-contracts. Preserve existing data and API identities. Breaking changes require
-an explicit major-version decision, not a maintenance patch.
+接受正确性、安全性、兼容性、打包、文档方面的修复，以及有测量依据的性能改进。先复现问题，再补回归测试。遵守[生命周期](reference/lifecycle.md)、[错误](reference/error-model.md)、[集合](reference/list-diff-contract.md)和[诊断](reference/diagnostics.md)契约，确保旧数据可读、已有 API 身份不变。破坏性变更必须单独评估并决定是否升级主版本，不能混入维护补丁。
 
-Verify an installed SDK outside the source tree, a headless command, optional
-components and the affected adapters. Check clean and incremental builds,
-offline dependency reuse, cross-library ABI, sanitizers, documentation and
-consumer regressions. Report host, simulator and device evidence separately.
-Use [matched measurements](reference/performance.md), not speculative speedups.
+在源码树外验证已安装的 SDK，运行无界面命令，检查可选组件及受影响的适配器。覆盖全新构建与增量构建、依赖离线复用、跨库 ABI、运行时检测、文档和下游回归。宿主机、模拟器和真机的结果分别报告。性能结论以[同条件实测](reference/performance.md)为准。
 
-## Closed design decisions
+## 已确定的设计取舍
 
-No parallel SwiftUI framework, new global runtime, second lifetime hierarchy,
-per-occurrence identity layer, expanded ABI surface or always-on write tracing
-is planned for this line. Retain stable row handles and representative selection
-(PD-3). A new design needs a reproducible failure of the supported approach
-and a compatibility analysis. User studies and developer productivity estimates
-are not release claims or prerequisites for a maintenance fix.
+本系列不另建一套 SwiftUI 框架、全局运行时或生命周期层次，不引入按出现次数区分身份的机制，不扩大 ABI 范围，也不默认追踪每次写入。继续使用稳定行句柄和代表项选择（PD-3）。要重新讨论这些设计，需要给出当前方案可复现的问题和兼容性分析。用户研究和开发效率估算既不是发布承诺，也不是维护修复的前置条件。

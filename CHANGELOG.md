@@ -1,1471 +1,553 @@
-# Changelog
+# 版本记录
 
-All notable changes to **aria** are documented here.
+所有对 **aria** 的重要更改均记录在此。
 
-> Aria is an open-source project (MIT License). We follow semantic
-> versioning: `MAJOR` bumps on breaking changes, `MINOR` on
-> backward-compatible additions. The `1.0.0` → `1.1.0` bump in 2026-08
-> marks the project's first public release; `1.2.0` in 2026-09 carries
-> documentation and CI-gate work with no API change; `1.2.1` is a
-> maintenance patch (dependency refresh + CI fixes, no API change);
-> `2.0.0` rebuilds the lifetime and collection contracts on ABI 2.
-> Priorities and deferred work live in
-> [the roadmap](docs/ROADMAP.md).
+> Aria 是一个开源项目（MIT 许可证）。我们遵循语义化版本控制：`MAJOR` 版本在引入破坏性变更时递增，`MINOR` 版本在添加向后兼容的功能时递增。2026-08 的 `1.0.0` → `1.1.0` 更新标志着项目的首次公开发布；2026-09 的 `1.2.0` 包含文档和 CI 阶段的工作，无 API 变更；`1.2.1` 是一个维护补丁（依赖更新 + CI 修复，无 API 变更）；`2.0.0` 在 ABI 2 上重构了生命周期和集合契约。优先级和待办事项详见 [维护策略](docs/ROADMAP.md)。
 
 ---
 
 ## 3.5.0 — 2026-12-16
 
-The 3.5 series enters maintenance. C++23, ABI 2 and the existing 3.x
-headers remain supported. No application migration is required.
+3.5 系列进入维护期。继续支持 C++23、ABI 2 和现有 3.x 头文件，应用无需迁移。
 
-- Expose `aria_INSTALLED_COMPONENTS` in the installed CMake package without
-  loading unrequested adapters. Check runtime/header versions and CLI input.
-- Expose `cancel_all_in_flight()` for both async command result types. Cancel
-  started calls without losing the ability to submit another one (L-37).
-- Preserve graph cycles and their original exceptions at command, resource
-  and validator boundaries instead of reporting a generic async failure (E-23).
-- Check owner-thread affinity when creating and retiring reactive observers
-  in debug builds (L-11). Signal disconnection remains thread-safe.
-- Match the in-memory adapter's diagnostic ID to its view kind (`fake`, L-39.1).
-- Compile the guide examples against the installed SDK and compare five
-  shared libraries against the v3.4.2 exports on the same macOS toolchain.
-- Run sanitizer fuzzing on Linux separately from macOS thread checks.
+- 在已安装的 CMake 包中暴露 `aria_INSTALLED_COMPONENTS`，无需加载未请求的适配器。检查运行时/头文件版本和 CLI 输入。
+- 两种返回类型的异步命令都提供 `cancel_all_in_flight()`，可取消已启动的调用，之后仍能提交新调用（L-37）。
+- 在命令、资源和验证器边界处保留依赖图循环及其原始异常，而不是报告通用的异步失败（E-23）。
+- 在调试构建中创建和移除响应式观察者时检查是否在所属线程上操作（L-11）。信号断开保持线程安全。
+- 将内存适配器的诊断 ID 匹配到其视图类型（`fake`，L-39.1）。
+- 用已安装的 SDK 编译指南示例，并在同一套 macOS 工具链上比对五个共享库与 v3.4.2 的导出符号。
+- 在 Linux 上单独运行 sanitizer 模糊测试，与 macOS 的线程检查分开进行。
 
-- Close the WebAssembly adapter proposal. No released adapter was removed.
-  Web hosts continue to use the native HTTP/SSE adapter and browser client.
+- 关闭 WebAssembly 适配器提案。已发布的适配器均予保留。Web 宿主继续使用原生 HTTP/SSE 适配器和浏览器客户端。
 
-- Add `aria::binding::Feature`, `FeatureScope` and `aria::app::FeatureProvider`
-  as the preferred spellings. Existing headers and 3.x type identities remain
-  valid. A non-graphical program can use `aria::core` directly without any
-  of these optional classes or a view adapter.
+- 添加 `aria::binding::Feature`、`FeatureScope` 和 `aria::app::FeatureProvider` 作为首选拼写方式。现有头文件和 3.x 类型标识符仍保持有效。非图形程序可直接使用 `aria::core`，无需使用这些可选类或视图适配器。
 
-- Qt6 text bindings: preserve the caret and native undo history when the
-  model echoes an edit already visible in a line or document editor.
+- Qt6 文本绑定：当模型回显一个已在行或文档编辑器中可见的编辑时，保留光标和原生撤销历史。
 
 ## 3.4.2 — 2026-12-15
 
-- Use Mira 1.5.0 for the HTTP adapter. The compiled Aria ABI stays at 2.
-- Fix partial child lifecycle transitions and transient valid notifications during asynchronous validation. Clarify subscription lifetime.
-- Restore distinct projections after moves, ignore null list inputs, optimize single forward displacements, and service due timers under continuous posts.
-- Allow move-constructible, non-assignable results in both `when_any` variants.
+- 使用 Mira 1.5.0 对于 HTTP 适配器。编译后的 Aria ABI 保持为 2。
+- 修复异步验证期间部分子节点生命周期转换和临时有效通知的问题，并明确订阅的生命周期。
+- 恢复移动后的独立投影，忽略空列表输入，优化单次前向位移，并在持续发布下处理到期定时器。
+- 允许在 `when_any` 的两种变体中使用可移动构造、不可赋值的结果。
 
 ## 3.4.1 — 2026-11-30
 
-- Update the HTTP adapter's dependency lock to Mira 1.4.0 and OpenSSL 4.1.0,
-  and use ForgeRecipes 0.1.11 for the dependency build. The public API and
-  compiled ABI (2) are unchanged.
+- 更新 HTTP 适配器的依赖锁定版本为 Mira 1.4.0 和 OpenSSL 4.1.0，并使用 ForgeRecipes 0.1.11 进行依赖构建。公共 API 和编译后的 ABI（2）保持不变。
 
 ## 3.4.0 — 2026-11-25
 
-- The HTTP adapter now builds against the Mira 1.3.0 release. The compiled
-  Aria ABI remains at version 2; rebuild header-based consumers with the new SDK.
-- List removal predicates and reconcile keys can read the same list; structural
-  edits from a selector are rejected before they can invalidate its indices.
-- Large reactive read sets use an identity index. Long acyclic cascades can
-  settle without weakening the runaway-feedback guard.
-- `Channel::send_checked` distinguishes acceptance from close without changing
-  `send`. Cancellable races skip factories not yet started after a winner.
-- HTTP static mounts accept volume roots and bound buffered files with
-  `StaticFileOptions::max_bytes` (default 16 MiB); the original constructor
-  and configuration layout are unchanged.
+- HTTP 适配器现在基于Mira 1.3.0版本进行构建。编译后的Aria ABI版本仍为2；请使用新SDK重新构建基于头文件的消费者。
+- 列表移除谓词和协调键可以读取同一个列表；从选择器发起的结构性编辑在能够使其索引失效之前会被拒绝。
+- 大型响应式读取集使用一个标识符索引。长无环级联可以稳定下来，而不会削弱失控反馈的保护机制。
+- `Channel::send_checked` 区分接受与关闭而无需更改 `send`。可取消的竞态在胜者之后跳过尚未启动的工厂。
+- HTTP 静态挂载接受卷根目录和通过 `StaticFileOptions::max_bytes`（默认 16 MiB）绑定的缓冲文件；原始构造函数和配置布局保持不变。
 
-Earlier fixes from the November 2026 review:
+2026年11月审查的早期修复：
 
-- `when_all` no longer resumes its caller from inside `await_suspend` when
-  every child completes synchronously. A loop over ready children used to
-  grow the stack per iteration and overflow it (about 20k iterations).
-- `AsyncCommand`: an invocation cancelled or superseded after its action
-  returned reports Cancelled and writes neither `last_result` nor
-  `last_error`. A slow `LatestOnly` search finishing after a newer one no
-  longer overwrites the newer result.
-- `schedule_on` observes the enclosing `CoroutineScope`'s cancellation. Tasks
-  awaited in a scope inherit its token; a hop still queued when the scope is
-  cancelled resumes at once on the cancelling thread and throws
-  `OperationCancelled`. Destroying a ViewModel on the UI thread no longer
-  blocks for the 5 s join timeout and then resumes into the destroyed object.
-  New overload `schedule_on(executor, token)`; `CancellationToken::none()`
-  keeps a cleanup hop alive after cancellation.
-- A resumption discarded by its executor (closed or destroyed) resumes the
-  coroutine with `OperationCancelled` instead of leaking the frame and
-  stalling scope joins.
-- New `CancellationCallback` (std::stop_callback semantics) withdraws its
-  registration on destruction. Timeouts, retries, child scopes and
-  `co_await token` use it, so bounded waits on a long-lived token no longer
-  accumulate callbacks (and the results they retain) until cancellation, and
-  a destroyed coroutine parked on `co_await token` is never resumed later.
-  A throwing cancellation callback is now reported through the
-  callback-failure sink instead of being silently dropped.
-- `CoroutineScope(const CancellationToken&)`: the parent token is taken by
-  reference (source compatible).
-- `Computed::on_changed`, `bind` and `observe` run the callback untracked:
-  reads inside it no longer become dependencies that re-run the callback.
-- A throwing node no longer strands the rest of its flush round in
-  MaybeDirty; the flush completes and rethrows the first failure (later ones
-  go to the callback-failure sink).
-- `embedded_project_configure` forwards the parent's `CMAKE_BUILD_TYPE` and
-  `CMAKE_OSX_ARCHITECTURES`, so `scripts/build.py --platform web --test` on
-  macOS shares the parent's OpenSSL artifact instead of trying to replace it
-  inside the build lease (and plain CTest no longer rebuilds OpenSSL).
+- `when_all` 不再在所有子节点同步完成时从 `await_suspend` 中恢复其调用者。以前遍历就绪子节点的循环会在每次迭代中增加栈空间，导致栈溢出（约 20k 次迭代）。
+- `AsyncCommand`: 一个调用在动作返回报告 Cancelled 后被取消或取代，且未写入 `last_result` 或 `last_error`。一个较慢的 `LatestOnly` 搜索在较新的搜索之后完成，不再覆盖较新的结果。
+- `schedule_on` 会观察包含的 `CoroutineScope` 的取消状态。在作用域中等待的任务继承其取消令牌；当作用域被取消时，仍排队的作业会在取消线程上立即恢复并抛出 `OperationCancelled`。在 UI 线程销毁 ViewModel 不再会阻塞 5 秒的 join 超时，然后继续进入已销毁的对象。新增重载 `schedule_on(executor, token)`；`CancellationToken::none()` 在取消后仍保持清理作业存活。
+- 当协程被其执行器（已关闭或销毁）丢弃时，它会以 `OperationCancelled` 重新恢复协程，而非泄露帧并阻塞作用域连接。
+- New `CancellationCallback` (std::stop_callback semantics) 在销毁时撤回其注册。Timeouts, retries, child scopes 和 `co_await token` 使用它，因此对长期存在的令牌进行有限等待不再累积回调（以及它们保留的结果），直到取消；并且一个在 `co_await token` 上停放并被销毁的协程之后永远不会被恢复。现在，抛出的取消回调将通过 callback-failure sink 报告，而不是被静默丢弃。
+- `CoroutineScope(const CancellationToken&)`: 父 token 以引用方式获取（源兼容）。
+- `Computed::on_changed`、`bind` 和 `observe` 在调用回调时不会跟踪：回调内部的读取操作不再成为重新运行回调的依赖。
+- 一个抛出异常的节点不再使 MaybeDirty 中其余的刷新轮次挂起；刷新完成并重新抛出第一个失败，后续的失败则传递给回调失败接收器。
+- `embedded_project_configure` 会转发父项目的 `CMAKE_BUILD_TYPE` 和 `CMAKE_OSX_ARCHITECTURES`，因此在 macOS 上执行 `scripts/build.py --platform web --test` 时，会使用父项目的 OpenSSL 艺术制品，而非在构建租约内尝试替换它（且普通的 CTest 不再重新构建 OpenSSL）。
 
-Follow-up fixes from the same review:
+后续修复来自同一审查：
 
-- **Behaviour change:** a `schedule_on` hop observing a cancelled scope now
-  throws `OperationCancelled` on the hop's target executor thread, never on
-  the worker or cancelling thread. Previously a hop issued from a worker after
-  cancellation threw on the worker: `AsyncCommand::co_execute` let
-  `OperationCancelled` escape (it is documented never to throw) and the
-  command's ledger wrote `is_executing` off the graph thread (a debug
-  assertion). A UI hop cancelled from another thread stays queued and is
-  resumed by `CoroutineScope::cancel_and_join()` on the UI thread; a hop
-  cancelled on its own executor thread still resumes at once.
-- New `try_schedule_on(executor[, token])`: the same hop, yielding `false`
-  instead of throwing. `AsyncCommand` uses it to report scope cancellation as
-  a Cancelled result.
-- Queued resumptions copied by an executor now share their single resumption:
-  whichever copy runs first resumes the coroutine, and the hop counts as
-  discarded only when every copy is destroyed unrun. Previously a copy took
-  the resumption away, so running the original did nothing and the copy's
-  destruction resumed the coroutine as cancelled.
-- `schedule_on` to an `InlineExecutor` continues in place instead of resuming
-  the coroutine nested inside `post()`.
-- Withdrawing a scoped cancellation callback is O(log n) (was a linear scan),
-  so many concurrent hops on one scope no longer degrade quadratically.
-- **Behaviour change:** the reactive graph's absolute flush ceiling is 4,096
-  rounds (was 65,536), so a runaway cascade fails fast instead of stalling
-  the UI thread. The non-progress guard is unchanged.
-- **Behaviour change:** a static asset above `StaticFileOptions::max_bytes`
-  is answered with 500 (a server-side limit) instead of 413, which describes
-  request bodies.
-- Documented: `MainThreadExecutor`'s destructor and `clear()` resume queued
-  hops as cancelled (their unwinding runs then), and withdrawing a
-  `CancellationCallback` must not happen under a lock its callback takes.
+- **行为变更：** 一个观察到已取消作用域的 `schedule_on` 跳转现在会在跳转目标执行器线程上抛出 `OperationCancelled`，而不是在工作线程或取消线程上。此前，从工作线程发出的跳转在取消后会在工作线程上抛出：`AsyncCommand::co_execute` 让 `OperationCancelled` 逃逸（它被文档说明永远不会抛出），并且命令的账本在图线程上写入了 `is_executing`（触发调试断言）。一个从其他线程取消的 UI 跳转仍会保持排队，并由 `CoroutineScope::cancel_and_join()` 在 UI 线程上恢复；一个在自身执行器线程上取消的跳转仍会立即恢复。
+- 新 `try_schedule_on(executor[, token])`：相同跳转，返回 `false` 而非抛出。`AsyncCommand` 使用它将作用域取消报告为 Cancelled 结果。
+- 队列恢复操作被执行器复制后现在共享其单个恢复：无论哪个副本先运行都会恢复协程，且只有当所有副本被销毁且未运行时，该恢复才被丢弃。此前复制会夺取恢复权，因此运行原始操作无效，副本销毁时会将协程作为取消状态恢复。
+- `schedule_on` 到 `InlineExecutor` 会继续在原位置执行，而不是恢复嵌套在 `post()` 中的协程。
+- 从作用域中撤回取消回调的操作复杂度为 O(log n)（之前是线性扫描），因此多个线程对同一作用域的并发操作不再导致二次方退化。
+- **行为变更：** 响应式图的绝对刷新上限为 4,096 轮（原为 65,536），因此失控的级联会快速失败而非阻塞 UI 线程。非进度守护机制保持不变。
+- **行为变更：** 超过 `StaticFileOptions::max_bytes` 的静态资源现在返回 500（服务器端限制），而非 413（描述请求体的错误）。
+- `MainThreadExecutor` 的析构函数和 `clear()` 会将排队的 hops 标记为取消（它们的 unwinding 运行随后进行），并且撤回一个 `CancellationCallback` 不应在其回调持有的锁下发生。
 
-Compatibility notes for the November review fixes: inside a
-`CoroutineScope`, `co_await schedule_on(...)` can throw
-`OperationCancelled`, and an executor that discards a queued hop resumes its
-coroutine as cancelled instead of leaking it. Code that relied on a hop never
-throwing, or on discarded work never running, must handle these.
+在 `CoroutineScope` 内，`co_await schedule_on(...)` 可以抛出 `OperationCancelled`，并且一个丢弃队列跳转的执行器会在恢复协程时将其标记为取消而非泄漏。依赖于跳转永不抛出或丢弃工作永不运行的代码必须处理这些情况。
 
 ## 3.3.0 — 2026-11-16
 
-- Add optional `aria::i18n` with explicit locale contexts, exact catalog lookup,
-  configurable fallback, XML resources, transactional reload and reactive text
-  bindings. Locale instances do not share a global translation backend.
-- Add optional `aria::app` with module ordering, cached and fresh ViewModel
-  factories, revocable extension points, slots, typed route targets and
-  transactional startup/shutdown. Business interfaces and platform views stay
-  in applications; neither new module requires UI, JSON or networking.
-- Export both components independently in installed SDKs, including relocated
-  package consumption tests. Exercise them in desktop, sanitizer and Android
-  CI configurations.
-- Preserve the existing core ABI version and synchronize the runtime release
-  version with the CMake project version.
+- 可选的 `aria::i18n` 模块支持显式 locale 上下文、精确目录查找、可配置回退、XML 资源、事务性重载和响应式文本绑定。Locale 实例不共享全局翻译后端。
+- 新增可选的 `aria::app` 模块，包含模块排序、缓存与新鲜 ViewModel 工厂、可撤销扩展点、插槽、类型化路由目标以及事务性启动/关闭。业务接口和平台视图保留在应用中；新模块无需 UI、JSON 或网络功能。
+- 在安装的 SDK 中独立导出两个组件，包括重定位包消费测试。在桌面、Sanitizer 和 Android CI 配置中对它们进行测试。
+- 保持现有的核心 ABI 版本，并将运行时发布版本与 CMake 项目版本同步。
 
 ## 3.2.6 — 2026-10-27
 
-- The installed package config now appends the Windows system libraries
-  (`ws2_32 gdi32 advapi32 crypt32 user32`) to `OpenSSL::Crypto` targets it
-  resolves. OpenSSL's own CMake config omits them while its static archives
-  reference `select`, `send` and the Winsock API, so consumer executables
-  failed to link with undefined `__imp_` references on MinGW and MSVC.
+- 安装的包配置现在将 Windows 系统库（`ws2_32 gdi32 advapi32 crypt32 user32`）附加到 `OpenSSL::Crypto` 目标上。OpenSSL 自带的 CMake 配置省略了这些库，而其静态归档文件引用了 `select`、`send` 和 Winsock API，导致消费者可执行文件在 MinGW 和 MSVC 上因未定义的 `__imp_` 引用而链接失败。
 
 ## 3.2.5 — 2026-10-27
 
-- When Qt components are already imported in a consumer's parent scope, report
-  their package/component success from Aria's nested config scope. This keeps
-  the package reusable without a duplicate `find_package(Qt6)` while ensuring
-  CMake does not mark Aria's Qt component unavailable.
+- 当消费者父作用域中已导入 Qt 组件时，从 Aria 的嵌套配置作用域报告其包/组件成功。这使得包可重复使用，无需重复执行 `find_package(Qt6)`，同时确保 CMake 不会标记 Aria 的 Qt 组件为不可用。
 
 ## 3.2.4 — 2026-10-27
 
-- `aria_find_qt6` actually reuses an imported Qt6. The guard collected its
-  component list with `foreach(... IN LISTS ARGN)`, which a macro does not
-  expand as intended: the list came back empty, every call searched again, and
-  Qt 6.10's `Qt6EntryPointPrivateConfig` aborted on the second `add_library` of
-  `EntryPointMinGW32` — exactly the failure the guard was added for. Iterating
-  `${ARGN}` with `IN ITEMS` fixes it; both paths verified locally.
+- `aria_find_qt6` 实际上重用了导入的 Qt6。守卫通过 `foreach(... IN LISTS ARGN)` 收集其组件列表，但宏并未按预期展开：列表返回为空，每次调用都会重新搜索，而 Qt 6.10 的 `Qt6EntryPointPrivateConfig` 在第二次 `add_library` 调用 `EntryPointMinGW32` 时中止——正是该守卫添加以避免的失败。使用 `IN ITEMS` 迭代 `${ARGN}` 可解决问题；两种路径在本地均已验证。
 
 ## 3.2.3 — 2026-10-27
 
-- `aria_find_qt6` reuses Qt6 components that are already imported. Qt's
-  `Qt6EntryPointPrivateConfig` creates its imported target unconditionally, so a
-  second `find_package(Qt6)` in one configure aborted with "add_library cannot
-  create imported target EntryPointMinGW32 because another target with the same
-  name already exists" — every consumer whose application also finds Qt (all of
-  them) hit it on MSYS2 UCRT64 once the newest Qt arrived there.
+- `aria_find_qt6` 重用了已导入的 Qt6 组件。Qt 的 `Qt6EntryPointPrivateConfig` 无条件地创建其导入目标，因此在一个配置过程中如果再次调用 `find_package(Qt6)`，会出现错误 "add_library 无法创建已存在的导入目标 EntryPointMinGW32" —— 每个查找 Qt 的消费者（所有情况）在 MSYS2 UCRT64 上新 Qt 版本到达时都会遇到此问题。
 
 ## 3.2.2 — 2026-10-27
 
-- One static-linkage switch for every module macro. A static build defined
-  `ARIA_ABI_STATIC` while `aria_runtime` still compiled with `ARIA_RUNTIME_BUILD`,
-  so `IDispatcher` was exported from a DLL whose base `IDelayedScheduler` was
-  not: MSVC 14.51 reports C4275 and `/WX` turns it into an error. `aria_abi` now
-  publishes `ARIA_STATIC_LINKAGE`, which empties every module macro together.
-  This is what every consumer that builds Aria through ForgeDeps with
-  `ARIA_BUILD_SHARED=OFF` hit on Windows.
-- Documented toolchain floor follows CI: GCC 16+, Clang 23+, Xcode 27+,
-  Visual Studio 2026, NDK r30.
+- 每个模块宏对应一个静态链接开关。静态构建定义了 `ARIA_ABI_STATIC`，而 `aria_runtime` 仍使用 `ARIA_RUNTIME_BUILD` 编译，因此 `IDispatcher` 从一个 DLL 导出，其基础 `IDelayedScheduler` 并未导出：MSVC 14.51 报告 C4275 错误，`/WX` 会将其变为错误。`aria_abi` 现在发布 `ARIA_STATIC_LINKAGE`，它会清空所有模块宏。这是每个通过 ForgeDeps 使用 `ARIA_BUILD_SHARED=OFF` 构建 Aria 的消费者在 Windows 上遇到的问题。
+- 文档中所使用的工具链版本遵循 CI 配置：GCC 16+，Clang 23+，Xcode 27+，Visual Studio 2026，NDK r30+。
 
 ## 3.2.1 — 2026-10-26
 
-- Use ForgeDeps 0.4.4 for dependency resolution, verified sources and shared
-  artifact environments. ForgeRecipes 0.1.4 supplies JSON, doctest and OpenSSL
-  recipes; Aria imports their packages instead of rebuilding vendor code. Both
-  are pinned by release tag, and Python 3.14 is the supported floor.
-- Hold the complete dependency graph under a reader lease throughout portable
-  configure/build/test sessions, preserving parent packages and explicit source
-  overrides. Move the OpenSSL platform recipe out of this repository.
-- Pass the selected Python interpreter through build and CI entry points, and
-  validate offline reuse, cache tampering and independent installed consumers.
-- Install the reusable `aria/binding/testing/fake_adapter.hpp` helper so downstream
-  tests can consume the SDK without reaching into Aria test sources.
-- Select Mira 1.2.0 while retaining ABI version 2.
-- Keep parked SSE waiters counted by the Mira event loop until wake or close,
-  preventing shutdown from completing while an SSE coroutine remains suspended.
+- 使用 ForgeDeps 0.4.4 进行依赖解析，验证源码和共享制品环境。ForgeRecipes 0.1.4 提供 JSON、doctest 和 OpenSSL 配方；Aria 导入它们的包而非重新构建供应商代码。两者均通过发布标签固定，Python 3.14 是支持的最低版本。
+- 在整个可移植配置/构建/测试会话中，通过读取器租约持有完整的依赖图，保留父包和显式源覆盖。将 OpenSSL 平台配方移出此仓库。
+- 传递所选 Python 解释器通过构建和 CI 入口点，并验证离线重用、缓存篡改和独立安装的消费者。
+- 安装可重用的 `aria/binding/testing/fake_adapter.hpp` 辅助头文件，以便下游测试可以使用 SDK 而无需访问 Aria 测试源代码。
+- 选择 Mira 1.2.0 而保留 ABI 版本 2。
+- 保持由 Mira 事件循环计数的 parked SSE 等待者，直至唤醒或关闭，防止在 SSE 协程仍挂起时关闭完成。
 
-- Calibrate the paired regression gate (protocol v3.1): the twelve batch-mean
-  statistics carry the decision; batch-P99 statistics remain fully measured
-  with fixed-sample evidence and are recorded as observations.
-- Consolidate the script surface into one entry per domain: `build.py`
-  (single build entry), `bench.py` (calibration profile, absolute-budget
-  check, scenario smoke, paired comparison, three-phase qualification and
-  baseline verification) and `docs.py` (Doxygen input filter, HTML
-  prepare/check, docs API check and the pinned Doxygen installer). The
-  per-platform build wrappers, project scaffolding, sync and filter helpers,
-  the dependency-update wrapper and the split benchmark/docs scripts are
-  removed; the sqlite/quickjs provider module is folded into
-  `dependencies.py`. 24 scripts become 7.
+- 校准配对回归门（协议 v3.1）：十二个批次均值统计量承载决策；批次P99统计量保持完全测量，使用固定样本证据并记录为观测值。
+- 将脚本接口合并为每个域一个入口：`build.py`（单个构建入口）、`bench.py`（校准配置、绝对预算检查、场景冒烟测试、配对比较、三阶段验证和基准验证）和 `docs.py`（Doxygen 输入过滤器、HTML 准备/检查、文档 API 检查和固定 Doxygen 安装程序）。移除了各平台构建包装器、项目骨架、同步和过滤辅助工具、依赖更新包装器以及拆分的基准/文档脚本；sqlite/quickjs 提供者模块被合并至 `dependencies.py`。24 个脚本减少至 7 个。
 
 ## 3.2.0 — 2026-10-09
 
-- Select the published Mira 1.1.1 HTTP dependency and retain ABI version 2.
-- Treat equivalent dependency-prefix paths consistently while preserving
-  CMake package search order and rejecting a genuinely different cache identity.
+- 选择已发布的 Mira 1.1.1 HTTP 依赖项并保留 ABI 版本 2。
+- 在保持 CMake 包搜索顺序的同时，一致地处理等效依赖前缀路径，并拒绝真正不同的缓存标识。
 
-- Separate calibrated historical absolute budgets from same-runner release
-  regression results. Keep every original numeric ceiling and growth workload;
-  incompatible profiles are explicitly unavailable, and repeated runs can no
-  longer hide failures with best-of-N selection.
-- Add a versioned fixed-window collection/async benchmark with 1,024 batches,
-  identical release/candidate harnesses and a fixed cost-stratified plan: 64
-  paired blocks for fixed-window workloads and 512 for all legacy metrics. Qualify
-  measurements with independent A-A and actual 20% delay controls, then gate all
-  twelve scenarios using joint median-ratio intervals. Keep inconclusive results
-  nonzero and retain raw samples, worst-case diagnostics and provenance;
-  describe P99 as a percentile of batch means, not individual operations.
-- Require independent complete performance qualification on macOS/AppleClang,
-  Linux/GCC 14 and Windows/VS2026 MSVC. Retain macOS TSan/fuzz and each prior
-  unavailable measurement; one platform cannot substitute for another.
-- Pair fixed-window scenarios in separate processes so measurements of List,
-  Filtered, Sorted and Async are not separated by unrelated scenarios. Preserve
-  all workloads, R64/P512 samples, 24 statistics and the 10% limit; require fresh
-  A-A and real-delay controls before measuring the candidate.
-- Handle Windows `.exe` identities and project DLL provenance explicitly,
-  preserve Release layout and report actual MSVC `/O2` flags. Move the native
-  MSVC functional/ASan/SDK CI job to VS2026 with the v145 toolset.
+- 将校准的历史绝对预算与同运行者发布的回归结果分开。保留每个原始数值上限和增长工作负载；不兼容的配置文件明确不可用，且重复运行无法通过最佳N次选择隐藏失败。
+- 添加一个版本化的固定窗口集合/异步基准测试，包含1,024个批次，相同版本的发布/候选框架以及固定成本分层计划：64对配对块用于固定窗口工作负载，512个用于所有传统指标。使用独立的A-A和实际20%延迟控制来验证测量结果，然后通过联合中位数比区间门控所有十二种场景。保留无法判定的结果非零，并保留原始样本、最坏情况诊断和来源信息；将P99描述为批次均值的百分位数，而非单个操作的百分位数。
+- 需在 macOS/AppleClang、Linux/GCC 14 和 Windows/VS2026 MSVC 上分别进行独立完整的性能合格性验证。保留 macOS TSan/fuzz 和每个先前不可用的测量结果；一个平台不能替代另一个。
+- 将固定窗口场景分别部署在独立进程中，以确保List、Filtered、Sorted和Async的测量不被无关场景分隔。保留所有工作负载、R64/P512样本、24项统计指标以及10%限制；在测量候选场景前，需先进行新鲜的A-A和真实延迟控制。
+- 明确处理 Handle Windows `.exe` 身份和项目 DLL 的来源，保留 Release 布局并报告实际的 MSVC `/O2` 标志。将原生 MSVC 功能/ASan/SDK CI 任务迁移到 VS2026 并使用 v145 工具集。
 
-- Preserve an active Nightly campaign when scheduled or manual runs overlap,
-  so concurrency cancellation cannot truncate its fixed sample.
+- 保持夜间定期任务在计划或手动运行重叠时处于活动状态，以防止并发取消导致其固定样本被截断。
 
-- Inline concrete SortedList comparators across the complete live-order scan;
-  keep erased comparator compatibility and one shared target instance. Ordered
-  source-tail inserts preallocate before a non-throwing layout commit instead
-  of mirroring the insertion into a second working copy.
-- Invoke async actions directly from the invocation-owned argument tuple,
-  removing a forwarding coroutine allocation for plain actions. Preserve
-  reference-parameter and cancellation-token lifetimes across suspension.
-- Retain one shared AsyncCommand action target across invocations. Preserve
-  mutable callback state and avoid invoking user copy constructors when a run
-  starts, while keeping suspended action and borrowed-argument lifetimes intact.
-- Wait for worker-pool idle state through atomic wait/notify, removing the extra
-  queue-mutex acquisition after the last task. Preserve concurrent producers,
-  multiple idle waiters, nested tasks, exception recovery and drain-before-join.
-- Use publication epochs with C++ atomic wait/notify for worker availability;
-  preserve queue serialization and idle joining while avoiding the worker
-  condition-variable wake/re-lock handshake. Add repeated wakeup, concurrent
-  producer and idle shutdown regressions.
-- Avoid per-call vector allocation for a single main-thread dispatch, repeated
-  owner-thread compare-exchange operations and owner-to-self wakeups. Retain
-  batch ordering, exception routing, foreign-thread wakeups and blocking waits.
-- Add a portable Python configure/build/test entry with read-only command plans,
-  explicit cross targets and isolated platform/toolchain/configuration caches.
+- 在完整的活顺序扫描中内联具体实现的SortedList比较器；保持已删除比较器的兼容性并共享一个目标实例。有序源尾插入在非抛出布局提交前预先分配，而不是镜像插入到第二个工作副本中。
+- 可直接从调用所拥有的参数元组调用异步操作，移除普通操作的转发协程分配。保持引用参数和取消令牌的生命周期跨挂起。
+- 在调用之间保留一个共享的 AsyncCommand 操作目标。保持可变回调状态，避免在运行开始时调用用户复制构造函数，同时保持挂起操作和借用参数生命周期的完整性。
+- 通过原子等待/通知机制等待 worker-pool 空闲状态，避免在最后一个任务之后额外获取队列互斥锁。保留并发生产者、多个空闲等待者、嵌套任务、异常恢复和加入前的清理。
+- 使用 C++ 原子发布纪元与 wait/notify 实现工作线程可用性；保持队列序列化和空闲线程加入，同时避免工作线程条件变量唤醒/重锁握手。添加重复唤醒、并发生产者和空闲关闭回归问题。
+- 避免在主线程分发中为每次调用分配向量，重复所属线程的比较交换操作和所属线程到自身的唤醒。保留批量顺序、异常路由、外来线程唤醒和阻塞等待。
+- 添加一个便携式 Python 配置/构建/测试条目，包含只读命令计划、显式交叉目标和隔离的平台/工具链/配置缓存。
 
-- Preserve raw output from each benchmark run and diagnostics before failures
-  so nightly artifacts can explain mean/P50/P95/P99 differences. Add offline
-  regression tests for output retention, threshold failures and binary exit
-  codes without changing performance thresholds or framework semantics.
-- Skip subscription-installation bookkeeping for non-reactive list element
-  types and streamline SortedList's live adjacent-order validation without
-  dropping its stability, pending-write or exception-safety checks.
-- Add an optional Nightly baseline revision for alternating same-runner
-  collection measurements. Keep every raw run and leave the ceiling gate intact.
+- 保留每次基准测试运行的原始输出和故障前的诊断信息，以便夜间构建产物能够解释均值/P50/P95/P99之间的差异。添加离线回归测试以验证输出保留、阈值故障和二进制退出码，而不改变性能阈值或框架语义。
+- 跳过非响应式列表元素类型的订阅安装记录，并在不牺牲稳定性、待写入或异常安全检查的前提下，简化 SortedList 的实时相邻顺序验证。
+- 添加一个可选的夜间基线修订版，用于交替相同运行器的收集测量值。保留所有原始运行记录，并保持上限门禁 intact。
 
 ## 3.1.1 — 2026-09-30
 
-- Keep the independent HTTPS regression compatible with strict GCC warnings
-  while retaining certificate, hostname and shutdown coverage.
+- 保持独立的 HTTPS 回归测试与严格的 GCC 警告兼容，同时保留证书、主机名和关闭功能的覆盖率。
 
 ## 3.1.0 — 2026-09-30
 
-- Adapt the HTTP/TLS backend to Mira 1.0.0, including loop-bound TLS stream
-  construction. Keep WebSocket, HTTP/2 and HTTP/3 disabled for this integration.
-- Require CMake 3.21 and preserve the actual Mira version in static SDK
-  dependency discovery. Consumers must rebuild against the selected Mira SDK;
-  its source compatibility policy does not promise a stable binary ABI.
-- Retain Mira's third-party inventory alongside its MIT license in SDK packages.
-- Exercise HTTPS with independent certificate and hostname verification, and
-  cover shutdown with established and pending TLS connections.
+- 将 HTTP/TLS 后端适配至 Mira 1.0.0，包括循环绑定的 TLS 流构造。在此集成中保持 WebSocket、HTTP/2 和 HTTP/3 禁用。
+- 要求使用 CMake 3.21，并在静态 SDK 依赖发现中保留实际的 Mira 版本。消费者必须针对所选 Mira SDK 重新构建；其源兼容性策略不保证稳定的二进制 ABI。
+- 保留 Mira 的第三方库存及其 MIT 许可证在 SDK 包中。
+- 使用独立的证书和主机名验证执行 HTTPS 测试，并覆盖已建立和待处理 TLS 连接的关闭操作。
 
 ## 3.0.2 — 2026-09-30
 
-- Include the framework and selected HTTP dependencies' license texts and
-  attributions in installed SDKs and release archives. Validate missing
-  distribution material against the actual selected sources and supplied targets.
-- Refresh third-party notices and document Qt/runtime distribution obligations.
-  Dependency licenses remain separate from the framework's MIT license.
+- 在安装的 SDK 和发布存档中包含框架和选定 HTTP 依赖项的许可证文本和归属信息。验证缺失的分发材料是否与实际选定的源代码和提供的目标一致。
+- 更新第三方通知并记录 Qt/运行时分发义务。依赖许可证仍与框架的 MIT 许可证分开。
 
 ## 3.0.1 — 2026-09-30
 
-- Resolve unspecified dependencies to the latest stable release once, then
-  reuse embedded version/commit/SHA256 results in one `dependencies.json`. Explicit versions take
-  precedence; `scripts/update_dependencies.py` refreshes all or selected
-  entries atomically. CMake overrides use isolated build-directory locks,
-  and installed Qt discovery supports an exact version request. Validate
-  the selected OpenSSL 4.0.3 and doctest 2.5.3 with the framework tests.
-- Harden derived-list reentrancy and projection failure recovery, invalidate
-  reactive dependents after a partially failing mutation, and reject callable
-  wrappers that would return dangling references. Sorted views retain an
-  additional O(n) working layout for safe comparison/commit.
-- Repair empty Task awaits, Channel exception paths, cancellation callbacks,
-  executor shutdown/thread ownership, virtual-clock overflow and AsyncResource
-  observer reentrancy. `when_all` now accepts void children using monostate slots.
-- Preserve updates made during initial binding, guard destroyed form fields,
-  reject ViewModel ownership cycles and lifecycle recursion, and close native
-  adapter registration before teardown callbacks run.
-- Fix HTTP SSE suspension/admission deadlocks and worker-result publication
-  races. Require JSON Content-Type on state/click/command POST requests and
-  permit static SDK assets such as `/aria_client.js` next to the API prefix.
-- Propagate C++23 to installed consumers, isolate optional adapter exports,
-  repair static HTTP/TLS SDK dependencies, and verify cached dependency bytes
-  under a shared configure lock. Add offline cache and relocated SDK tests,
-  plus a static TLS CI job; update stale integration instructions. Resolve
-  framework-owned CMake helpers by path so parent projects cannot shadow
-  dependency verification with a stale helper of the same name.
-- Reject pre-existing foreign OpenSSL targets when consuming a bundled TLS
-  SDK, with a configure-time component diagnostic instead of a later ABI/link
-  failure. Core-only and optional-HTTP discovery remain usable.
+- 未指定的依赖项将解析为最新稳定版本一次，然后在单个 `dependencies.json` 中重用嵌入的版本/提交/SHA256 结果。显式版本优先；`scripts/update_dependencies.py` 会原子地刷新所有或选定的条目。CMake 覆盖使用隔离的构建目录锁，安装的 Qt 发现支持精确版本请求。使用框架测试验证选定的 OpenSSL 4.0.3 和 doctest 2.5.3。
+- 强化派生列表的重入安全性与投影失败恢复，突变部分失败后使反应依赖项失效，并拒绝返回悬空引用的可调用包装器。排序视图保留额外的 O(n) 工作布局以确保安全比较/提交。
+- 修复了空 Task 等待、Channel 异常路径、取消回调、执行器关闭/线程所有权、虚拟时钟溢出和 AsyncResource 观察者重入问题。`when_all` 现在接受使用 monostate 插槽的 void 子节点。
+- 保留初始绑定期间的更新，保护被销毁的表单字段，拒绝 ViewModel 所有权循环和生命周期递归，并在销毁回调运行前关闭原生适配器注册。
+- 修复 HTTP SSE 挂起/准入死锁和 worker-result 发布竞态。要求状态/点击/命令 POST 请求使用 JSON Content-Type，并允许静态 SDK 资源如 `/aria_client.js` 位于 API 前缀旁边。
+- 将 C++23 推广至已安装的消费者，隔离可选适配器导出，修复静态 HTTP/TLS SDK 依赖项，且在共享配置锁下验证缓存依赖项字节。添加离线缓存和重定位 SDK 测试，以及静态 TLS CI 任务；更新过时的集成说明。通过路径解析框架拥有的 CMake 辅助工具，防止父项目通过同名过时辅助工具遮蔽依赖项验证。
+- 当消费一个捆绑的 TLS SDK 时，拒绝已有的 foreign OpenSSL 目标，并在配置时提供组件诊断，而非后续的 ABI/链接失败。仅核心和可选 HTTP 发现仍可用。
 
 ## 3.0.0 — 2026-09-25
 
-Aria 3.0 moves the framework to C++23 and rebuilds the HTTP adapter on
-[Mira](https://github.com/dqsjqian/Mira), Aria's companion
-coroutine-native networking library. External dependencies are now
-hash-pinned downloads instead of vendored files or submodules. Migration
-notes: [3.x migration notes](docs/migration-guide.md#from-2x-to-3x). Breaking changes: C++23
-baseline, `HttpAdapter` transport swap, `native_server()` removal.
+Aria 3.0 将框架迁移到 C++23，并在 [Mira](https://github.com/dqsjqian/Mira) 上重建了 HTTP 适配器，Aria 的配套 coroutine 原生网络库。外部依赖现在使用哈希固定下载，而非嵌入文件或子模块。迁移说明：[3.x 迁移说明](docs/migration-guide.md#from-2x-to-3x)。破坏性变更：C++23 基线，`HttpAdapter` 传输替换，`native_server()` 移除。
 
-### 3.0 foundation
+### 3.0 基础设施
 
-- **C++23 is the minimum standard** for every module and consumer. GCC 14+ /
-  Clang 19+ / AppleClang 21+ / MSVC v143. The `CMAKE_CXX_STANDARD` default and
-  the configure-time check both moved from 20 to 23. GCC 13 ICEs on
-  move-only coroutine consumers and clang-18's `__cpp_concepts` hides
-  `std::expected` from libstdc++; both are compiler defects, not library
-  ones — the CI matrix moved to gcc-14 / clang-19 to prove the floor.
+- **C++23 是每个模块和消费者的最低标准。** GCC 14+ / Clang 19+ / AppleClang 21+ / MSVC v143。`CMAKE_CXX_STANDARD` 的默认值和配置时检查均从 20 调整为 23。GCC 13 在仅移动的 coroutine 消费者上会 ICE，clang-18 的 `__cpp_concepts` 会隐藏 `std::expected` 从 libstdc++；这些都是编译器缺陷，不是库的问题 —— CI 矩阵已迁移到 gcc-14 / clang-19 以证明最低要求。
 
-### 3.0 HTTP adapter (aria::http)
+### 3.0 HTTP 适配器（aria::http）
 
-- **cpp-httplib is replaced by Mira.** The adapter now runs an event loop
-  thread (kqueue / epoll / IOCP through Mira) with every connection served
-  as a coroutine, and keeps a worker pool for synchronous route logic and user
-  callbacks. The wire protocol (REST + SSE, protocol version 2) is unchanged;
-  browsers and the Web SDK need no updates.
-- **`native_server()` is removed.** It was a documented escape hatch leaking
-  the cpp-httplib implementation. Custom routes map to `register_command()`.
-- **SSE no longer occupies a worker thread per client.** Streaming responses
-  park a coroutine on the loop, so `max_sse_clients` is the only admission cap
-  (the old `worker_threads - 1` bound is gone; `max_sse_clients = 0` now means
-  a default of 64).
-- **TLS support maps onto Mira's TLS module** (OpenSSL 3+/4.0): server
-  certificates, optional mandatory client verification (`tls_ca_file`), and
-  minimum protocol version control. TLS 1.0/1.1 remain impossible.
-- **Static mounts** (`HttpAdapterConfig::static_root`) are now served by the
-  adapter itself: `index.html` default, extension-based Content-Type, and
-  path-traversal refusal. Ranges and directory listings are not supported.
-- Bind addresses must be numeric ("127.0.0.1", "0.0.0.0"); "localhost" maps to
-  the IPv4 loopback. Exclusive bind semantics carry over through Mira's
-  `ListenOptions::exclusive` (Windows uses `SO_EXCLUSIVEADDRUSE`).
+- **cpp-httplib 已被 Mira 取代。** 适配器现在运行一个事件循环线程（通过 Mira 使用 kqueue / epoll / IOCP），每个连接作为协程处理，并维护一个工作线程池用于同步路由逻辑和用户回调。线协议（REST + SSE，协议版本 2）保持不变；浏览器和 Web SDK 无需更新。
+- **`native_server()` 已移除。** 它是一个已文档化的逃生口，用于泄露 cpp-httplib 的实现。自定义路由映射到 `register_command()`。
+- **SSE 不再为每个客户端占用一个工作线程。** 流式响应在循环中挂起一个协程，因此 `max_sse_clients` 是唯一的准入限制（旧的 `worker_threads - 1` 限制已取消；`max_sse_clients = 0` 现在默认为 64）。
+- **TLS 支持映射到 Mira 的 TLS 模块** (OpenSSL 3+/4.0)：服务器证书、可选的强制客户端验证（`tls_ca_file`），以及最低协议版本控制。TLS 1.0/1.1 仍不可用。
+- **静态挂载** (`HttpAdapterConfig::static_root`) 现在由适配器本身提供：默认 `index.html`，基于扩展名的 Content-Type，以及拒绝路径遍历。不支持范围请求和目录列表。
+- 绑定地址必须为数字形式（如 "127.0.0.1"，"0.0.0.0"）；"localhost" 映射到 IPv4 的回环地址。独占绑定语义通过 Mira 的 `ListenOptions::exclusive` 传递（Windows 使用 `SO_EXCLUSIVEADDRUSE`）。
 
-### 3.0 dependency model
+### 3.0 依赖模型
 
-- **No vendored third-party sources, no git submodules, no CPM.** Every
-  external dependency is downloaded once, verified against a SHA256 pinned in
-  `cmake/ariaFetchPinned.cmake` call sites, and cached under `build/_deps`
-  across build flavors: Mira 0.1.0 (release asset), nlohmann/json 3.12.0
-  (`json.tar.xz`), doctest 2.5.3 (single header), OpenSSL 4.0.2 (release
-  asset, TLS builds).
-- Offline overrides: `-DARIA_PIN_<NAME>_SOURCE_DIR` uses a local tree as-is;
-  `-DFORGEDEPS_CACHE_DIR` relocates the cache.
-- The `third_party/` directory and the OpenSSL submodule are removed.
+- **不包含第三方源代码、不使用git子模块、不使用CPM。** 每个外部依赖项仅下载一次，通过`cmake/ariaFetchPinned.cmake`调用点中固定的SHA256校验，并缓存至`build/_deps`目录，适用于不同构建风味：Mira 0.1.0（发布资源），nlohmann/json 3.12.0（`json.tar.xz`），doctest 2.5.3（单头文件），OpenSSL 4.0.2（发布资源，TLS构建）。
+- 离线覆盖：`-DARIA_PIN_<NAME>_SOURCE_DIR` 直接使用本地树；`-DFORGEDEPS_CACHE_DIR` 重新定位缓存目录。
+- `third_party/`目录和OpenSSL子模块已被移除。
 
 ---
 
 ## 2.0.0 — 2026-09-14
 
-Aria 2.0 shares the reactive graph, diagnostics and scheduler ABI across
-libraries; repairs callback teardown, coroutine cancellation and binding
-ownership; and makes collection events owning and replayable through
-reentrant derived views. Migration notes:
-[2.x migration notes](docs/migration-guide.md#from-12x-to-2x). Breaking changes: ABI 2, owning
-ListChange payloads, move-only subscription ownership, explicit Web SDK
-state fields and HTTP protocol 2 integer values.
+Aria 2.0 在库之间共享响应式图、诊断信息和调度器 ABI；修复了回调销毁、协程取消和绑定所有权问题；并通过可重入的派生视图使集合事件拥有且可重放。迁移说明：[2.x 迁移说明](docs/migration-guide.md#from-12x-to-2x)。破坏性变更：ABI 2，拥有 ListChange 负载，仅移动订阅所有权，显式 Web SDK 状态字段和 HTTP 协议 2 整数值。
 
-### 2.0 foundation and API changes
+### 2.0 基础设施和 API 变更
 
-- `ARIA_ABI_VERSION` is 2; rebuild all consumers and adapters. Shared builds
-  now include `aria_abi` as a shared foundation alongside runtime and binding.
-  Core-only targets resolve their complete dependency graph, diagnostic
-  storage, and delayed scheduler base without linking runtime services.
-  The reactive graph is shared across dynamic libraries rather than being
-  duplicated by header-local static storage.
-- `ListChange<T>::item` owns a `shared_ptr<T>`; Reset carries a non-null owning
-  snapshot. Batch indices describe incremental receiver mirrors, while the
-  producer may already hold final batch state. Consumers must use event
-  payloads instead of rereading source indices. Nested edits follow the
-  current batch; new subscribers skip previously committed queued events.
-- Signal cancellation skips callbacks that have not started, including later
-  callbacks in the current fanout. An already executing callback may finish.
-  Capture destruction during disconnect/clear happens outside registry locks.
-- `main_dispatcher()` returns an owning `shared_ptr<IDispatcher>` snapshot.
-  `SimpleDispatcher::pump/run_one` require the creating thread. Extreme
-  delays saturate, and callbacks may safely destroy their dispatcher.
-- `Subscription::detach()` was removed; use `release()`. Disconnect callbacks
-  support move-only captures directly. Bags explicitly disconnect in reverse
-  insertion order and permit reentrant clear. `inplace_function` requires a
-  copy-constructible target at construction.
-- Container re-registration replaces both value and lifetime mode. Factories
-  retain mutable state between resolves and execute outside the registry
-  lock; concurrently invoked factories synchronize their own state.
+- `ARIA_ABI_VERSION` 是 2；重新构建所有消费者和适配器。共享构建现在将 `aria_abi` 作为共享基础，与运行时和绑定一同包含。仅核心目标会解析其完整的依赖图、诊断存储和延迟调度器基础，而无需链接运行时服务。反应图在动态库之间共享，而非通过头文件本地静态存储进行复制。
+- `ListChange<T>::item` 拥有一个 `shared_ptr<T>`；Reset 持有一个非空的拥有快照。批处理索引描述了增量接收器镜像，而生产者可能已经持有最终的批处理状态。消费者必须使用事件负载，而不是重新读取源索引。嵌套的编辑遵循当前的批处理；新订阅者跳过之前已提交的排队事件。
+- 信号取消会跳过尚未开始的回调，包括当前扇出中后续的回调。已经执行的回调可能会完成。在断开/清除过程中捕获的销毁操作发生在注册表锁之外。
+- `main_dispatcher()` 返回一个拥有 `shared_ptr<IDispatcher>` 的快照。`SimpleDispatcher::pump/run_one` 需要创建线程。极端延迟会导致饱和，回调可以安全地销毁其分发器。
+- `Subscription::detach()` 已移除；请使用 `release()`。断开回调支持直接使用独占捕获。Bag 明确按插入逆序断开连接，并允许递归清除。`inplace_function` 在构造时要求目标可复制构造。
+- 容器重新注册同时替换值和生命周期模式。工厂在解析之间保留可变状态，并在注册表锁之外执行；并发调用的工厂会自行同步其状态。
 
-### Added
+### 新增
 
-- Stable-ID QComboBox selection with changing options and optional selection;
-  integer-converted bindings for enum controls.
-- Real cross-library dependency tracking and core-only linking acceptance
-  tests, alongside the existing type-erased IProperty test.
-- Explicit C++23 build selection while retaining C++20 as the baseline.
-- Android native-test CI and simulator runner, broader Windows adapter and
-  installed-SDK consumption tests, and repeatable API reference publication.
+- 稳定ID QComboBox选择，支持变化选项和可选选择；枚举控件的整数转换绑定。
+- 实现实现跨库依赖跟踪和仅核心链接的验收测试，以及现有的类型擦除 IProperty 测试。
+- 显式选择 C++23 构建版本，同时保留 C++20 作为基线。
+- Android原生测试CI和模拟器运行器，更广泛的Windows适配器和安装SDK消费测试，以及可重复的API参考发布。
 
-### Fixed
+### 修复
 
-- Reactive pending work and tracked reads tolerate node destruction during
-  callbacks and batch flushes. Initial Property binding tolerates source
-  destruction; failed Computed cache construction leaves no dangling edges,
-  and failed cache assignment retains the previous dependency set.
-- Reactive graph tracing, diagnostic registration and fallback node IDs are
-  shared across dynamic libraries. Throwing trace callbacks are reported
-  without interrupting propagation.
-- Collection events own their payloads and replay correctly through chained
-  filter/sort/map/distinct/group/page views. Repeated item handles retain
-  their multiplicity, including batched sort-key changes. Range operations
-  and unchanged-order reconciliation avoid repeated vector shifts. Source
-  moves preserve the source order of equivalent keys in SortedList.
-- Coroutine scope joins account for suspended children, timer/timeout paths
-  retain their completion state, and command destruction cancels every
-  in-flight invocation token. Executor queue clearing releases captures
-  outside locks; extreme delays saturate instead of overflowing.
-- Detached tasks complete through compiler-managed frame destruction,
-  avoiding a final-awaiter use-after-free detected by MSVC AddressSanitizer.
-  Detaching an already-completed task releases its frame without resuming
-  the final suspension point.
-- GCC 13 collection notification helpers use a named default callable;
-  Windows builds avoid width-dependent hash casts and an unnecessary move
-  of grouped-list events.
-- Stateful callable and converter objects retain their identity across
-  invocations. Empty function pointers are represented consistently;
-  failed callable construction leaves wrappers disengaged.
-- Qt, AppKit and UIKit view teardown invalidates queued callbacks and list
-  notifications. JNI calls manage thread attachment, references, UTF-8/UTF-16
-  conversion and pending Java exceptions explicitly.
-- HTTP state/click notifications preserve admission order, bound queued work
-  and support teardown from callbacks. The installed HTTP target supplies
-  matching dependency headers, definitions and optional link dependencies.
-- Build scripts select Qt libraries matching their compiler and explicitly
-  reset optional Qt/sanitizer cache state. Editor tasks work with Bash 3.2;
-  validation scripts reject incomplete benchmark output and analyzer failure.
-- Installed Linux shared libraries resolve co-located Aria dependencies
-  through an origin-relative runtime path, including dependencies omitted
-  from a consumer's direct link entries by `--as-needed`.
-- BindingEngine marshals scalar, converted-text, and command input from
-  worker threads according to its dispatcher policy. Queued callbacks own
-  their event data and are cancelled on view destruction, engine clear, or
-  engine destruction; synchronous setter echoes remain suppressed.
-- Channel reserves each delivered value for its selected receiver, preventing
-  competing consumers from causing false EOF. Capacity-zero channels support
-  rendezvous in either arrival order, and close preserves accepted values
-  while releasing parked senders and receivers.
-- HTTP replacement of a bound view no longer destroys it under the registry
-  lock. Old teardown cannot erase the replacement's state or subscriptions.
-- HTTP applies `worker_threads` to a fixed pool and atomically limits SSE
-  clients so ordinary REST requests retain execution capacity.
-- SSE connections receive initial values, visibility, and enabled state,
-  including click views, in order with subsequent state updates.
-- HTTP validates request shape, registered view, matching field type, and
-  exact numeric ranges before mutation. Invalid requests return JSON errors.
-- HTTP heartbeat waiting is interruptible. Start/stop operations are
-  serialized, startup waits for listening readiness, and stopping resets the
-  reported port to zero.
-- The browser SDK separates visibility/enabled channels from view IDs,
-  preventing collisions with dotted names. Subscription release is idempotent,
-  independent per registration, and removes empty callback buckets.
-- The browser SDK reflects disconnects, reports successful reconnections,
-  settles pending connection attempts on error/close, ignores stale connection
-  callbacks, and rejects unsuccessful HTTP responses.
+- 响应式待处理工作和跟踪读取在回调和批量刷新期间容忍节点销毁。初始属性绑定容忍源销毁；计算缓存构造失败不会留下悬空边，且缓存赋值失败会保留之前的依赖集。
+- 响应式图跟踪、诊断注册和备用节点ID在动态库之间共享。抛出跟踪回调会在不中断传播的情况下报告。
+- 集合事件拥有其负载，并通过链式过滤/排序/映射/去重/分组/分页视图正确重放。重复的项句柄保留其多重性，包括批量排序键更改。范围操作和未更改顺序的协调避免重复的向量移位。源移动保留 SortedList 中等效键的源顺序。
+- 协程作用域会加入挂起的子节点，定时器/超时路径保留其完成状态，命令销毁会取消所有正在进行的调用令牌。执行器队列清理会释放锁外的捕获；极端延迟会导致饱和而非溢出。
+- 分离任务通过编译器管理的帧销毁完成，避免了 MSVC AddressSanitizer 检测到的最终等待者使用后释放问题。分离一个已完成的任务会在不恢复最终挂起点的情况下释放其帧。
+- GCC 13 集合通知辅助函数使用一个命名的默认可调用对象；Windows 构建避免了宽度相关的哈希转换和一组事件不必要的移动。
+- 具有状态的可调用对象和转换器对象在调用之间保留其身份。空函数指针表示一致；可调用对象构造失败时，包装器处于脱钩状态。
+- Qt、AppKit 和 UIKit 的视图销毁会失效队列中的回调和列表通知。JNI 调用显式管理线程附加、引用、UTF-8/UTF-16 转换和待处理的 Java 异常。
+- HTTP状态/点击通知保留准入顺序，绑定排队工作并支持从回调中销毁。已安装的HTTP目标提供匹配的依赖头文件、定义和可选的链接依赖。
+- 构建脚本选择与编译器匹配的 Qt 库，并显式重置可选的 Qt/sanitizer 缓存状态。编辑器任务使用 Bash 3.2；验证脚本拒绝不完整的基准输出和分析器失败。
+- 已安装的 Linux 共享库通过相对于起源的运行时路径解析同处的 Aria 依赖项，包括消费者直接链接条目中因 `--as-needed` 而被省略的依赖项。
+- 绑定引擎根据其调度策略将工作线程中的标量、转换后的文本和命令输入进行 marshal 操作。排队的回调拥有其事件数据，并在视图销毁、引擎清除或引擎销毁时被取消；同步设置器的回显仍被抑制。
+- Channel 为选定的接收者保留每个已发送的值，防止竞争消费者导致误判 EOF。容量为零的 Channel 支持按到达顺序进行 rendezvous，关闭时保留已接受的值并释放停放的发送者和接收者。
+- HTTP 替换已绑定视图不再在注册表锁下销毁。旧的销毁操作无法擦除替换视图的状态或订阅。
+- HTTP 将 `worker_threads` 应用于固定线程池，并原子性限制 SSE 客户端，使普通 REST 请求保留执行能力。
+- SSE 连接按顺序接收初始值、可见性、启用状态（包括点击视图），以及随后的状态更新。
+- HTTP 验证请求的结构、已注册的视图、匹配的字段类型以及确切的数值范围后再进行修改。无效的请求返回 JSON 错误。
+- HTTP 心跳等待是可中断的。启动/停止操作是串行化的，启动会等待监听就绪，而停止会将报告的端口重置为零。
+- 浏览器 SDK 将可见性/启用通道与视图 ID 分离，防止与点号命名发生冲突。订阅释放是幂等的，每个注册独立，并移除空回调桶。
+- 浏览器 SDK 反射断开连接，报告成功重连，错误/关闭时处理待处理的连接尝试，忽略过期的连接回调，并拒绝不成功的 HTTP 响应。
 
-### Compatibility
+### 兼容性
 
-- HTTP protocol 2 preserves 64-bit integer precision. Values in the JS safe
-  integer range remain JSON numbers and SDK `number` values; larger values
-  use decimal strings on the wire and SDK `bigint` values. Setters accept
-  `bigint` and decimal strings but reject unsafe `number` inputs. The server
-  still accepts exact legacy integer JSON tokens within native ranges. The
-  SDK accepts safe protocol 1 numeric events and rejects unsafe numeric
-  events whose precision has already been lost. Consumers handling large
-  integers must account for BigInt when rendering or serializing to JSON.
-- An explicit HTTP worker count must be at least two; zero selects automatic
-  sizing with a minimum of two. Effective SSE capacity cannot exceed
-  `worker_threads - 1` after automatic sizing. A zero SSE-client limit removes
-  only the additional configured cap, not the reserved REST worker.
+- HTTP protocol 2 保持 64 位整数精度。JS 安全整数范围内的值仍作为 JSON 数字和 SDK `number` 值；更大的值在传输过程中使用十进制字符串和 SDK `bigint` 值。设置器接受 `bigint` 和十进制字符串，但拒绝不安全的 `number` 输入。服务器仍接受原生范围内的精确 legacy 整数 JSON 标记。SDK 接受安全的 protocol 1 数字事件，并拒绝那些精度已经丢失的不安全数字事件。处理大整数的消费者在渲染或序列化为 JSON 时必须考虑 BigInt。
+- 显式设置的 HTTP 工作线程数必须至少为两个；零表示自动调整，但最小值仍为两个。自动调整后，有效的 Server-Sent Events（SSE）容量不能超过 `worker_threads - 1`。将 SSE 客户端限制设为零仅移除额外配置的上限，不会释放保留的 REST 工作线程。
 
-### Documentation and verification
+### 文档与验证
 
-- Project descriptions explicitly state C++23 support and retain C++20 as
-  the default and minimum; language-mode support is distinct from a baseline upgrade.
-- Corrected the HTTP guide to use actual routes, request fields, adapter
-  ownership, and the shipped `AriaClient` ESM SDK, with a compiled example.
-- Getting-started examples use real Qt view wrappers, current validation
-  errors and an owned asynchronous completion path. Package examples request
-  Aria 2.0; the guide's complete programs are compiled and exercised in both
-  C++20 and C++23 modes.
-- Added framework-owned HTTP/SSE and Node SDK regressions, deterministic
-  Channel interleavings, binding dispatcher/lifetime coverage, and an actual
-  QComboBox text two-way binding test. HTTP and SDK tests are enabled in
-  the Linux Release/sanitizer and macOS Release CI configurations.
-- Condensed the roadmap, corrected enum converter guidance, and documented
-  implemented option/selection support, C++23 evaluation, and actual operation
-  complexity. The Pages workflow builds and checks a generated API reference
-  before deployment; the first public deployment remains a release gate.
+- 项目描述明确声明支持 C++23，并保留 C++20 作为默认和最低支持版本；语言模式支持与基础升级是分开的。
+- 修正了 HTTP 指南，使用实际路由、请求字段、适配器所有权以及随附的 `AriaClient` ESM SDK，并包含一个编译示例。
+- 入门示例使用真实的 Qt 视图包装器、当前验证错误以及一个所属的异步完成路径。包示例请求 Aria 2.0；指南中的完整程序在 C++20 和 C++23 模式下均被编译和测试。
+- 新增了框架拥有的 HTTP/SSE 和 Node SDK 的回归测试，确定性的 Channel 交错，绑定分发器/生命周期覆盖，以及一个实际的 QComboBox 文本双向绑定测试。HTTP 和 SDK 测试已在 Linux Release/sanitizer 和 macOS Release CI 配置中启用。
+- 路线图已简化，修正了枚举转换指南，并记录了实现的选项/选择支持、C++23评估以及实际操作复杂度。Pages工作流在部署前构建并检查生成的API参考；首次公开部署仍作为发布门禁。
 
-## 1.2.1 — published baseline
+## 1.2.1 — 已发布基线
 
-Aria is a modern C++20 MVVM framework — cross-platform, layered,
-coroutine-first. The following describes the published 1.2.1 baseline.
+Aria 是一个现代 C++20 MVVM 框架 —— 跨平台、分层、以协程为核心。以下描述已发布的 1.2.1 基线版本。
 
-### 2026-09-03 — release 1.2.1
+### 2026-09-03 — 发布 1.2.1
 
-No API or ABI changes (`ARIA_ABI_VERSION` stays 1). Maintenance patch:
-all bundled dependencies refreshed to their latest releases and four
-CI/infrastructure defects fixed.
+没有API或ABI变更（`ARIA_ABI_VERSION` 保持为1）。维护补丁：所有捆绑依赖项已更新至最新版本，修复了四个CI/基础设施缺陷。
 
-- doctest 2.5.0 → 2.5.3. The vendored header now carries a small patch
-  (`#if _MSC_VER >= 1945` around the C4865 suppression): C4865 ships
-  with VS 2026 / MSVC 19.45, and older MSVC 2022 toolsets raise C4619
-  on the unknown warning number — fatal under `/WX`. `/wd4619` cannot
-  suppress it because the warning is emitted during `__pragma`
-  evaluation, before command-line filters apply.
-- The CMake build-tree guard no longer fires for consumers that pull
-  Aria in via `add_subdirectory()`; it only guards standalone
-  top-level Aria builds (AriaRead's `<root>/build` used to trip it).
-- The nightly fuzz job had failed every night since 2026-09-01:
-  `ASAN_OPTIONS=detect_leaks=1` is not supported by ASan on macOS and,
-  combined with `abort_on_error=1`, aborted the fuzzer at startup.
-  LeakSanitizer does not exist on Apple Silicon runners; the option is
-  simply dropped (on Linux it defaults to ON where supported anyway).
-- `actions/checkout` v4 → v7 and `actions/upload-artifact` v4 → v7,
-  clearing the Node 20 deprecation warnings.
+- doctest 2.5.0 → 2.5.3. 被包含的头文件现在包含一个小补丁（`#if _MSC_VER >= 1945` 周围的 C4865 抑制）：C4865 是 VS 2026 / MSVC 19.45 中的警告，而较旧的 MSVC 2022 工具集在未知警告编号上会触发 C4619 —— 在 `/WX` 下为致命错误。`/wd4619` 无法抑制该警告，因为该警告是在 `__pragma` 评估期间发出的，在命令行过滤器应用之前。
+- CMake 构建树保护机制不再对通过 `add_subdirectory()` 引入 Aria 的消费者触发；它仅保护独立的顶层 Aria 构建（AriaRead 的 `<root>/build` 以前会触发此机制）。
+- 夜间模糊任务自2026-09-01起每晚均失败：`ASAN_OPTIONS=detect_leaks=1` 在 macOS 上的 ASan 不支持，并且结合 `abort_on_error=1` 会导致模糊器在启动时中止。LeakSanitizer 在 Apple Silicon 运行器上不存在；该选项在 Linux 上默认在支持时开启，因此被忽略。
+- `actions/checkout` v4 → v7 和 `actions/upload-artifact` v4 → v7，清除 Node 20 的弃用警告。
 
 ## 1.2.0
 
-### 2026-09-01 — release 1.2.0
-
-No API changes. This release is documentation honesty plus two gates that
-now actually gate: the README no longer makes claims about other
-frameworks, the clang-tidy baseline is enforced, and a set of async tests
-no longer leaks abandoned coroutine frames on Linux.
-
-### 2026-09-01 — test: assert when_all's concurrency by observing it
-
-`when_all: real parallelism` was rewritten three times in this release and
-failed on CI three times while `when_all` itself was correct. The third
-failure is the one that settles the question: `parallel=216ms` against a
-`sequential baseline=220ms`, measured on the same runner minutes apart.
-
-Three 50ms sleeps that genuinely overlap cannot take 216ms. Almost all of
-that number was fixed overhead — on a sanitized 3-core runner, thread-pool
-scheduling and instrumentation dominate 50ms of sleeping, and elapsed time
-stops containing any information about overlap. The first version's fixed
-ceiling and the second's mismatched baseline were both real bugs, but the
-third version was methodologically sound and still failed, because no
-coefficient can rescue a measurement with no signal left in it.
-
-So the test no longer measures duration. `ConcurrencyProbe` counts how many
-task bodies are executing simultaneously and keeps a high-water mark:
-overlapping children drive it to 3, serialised children leave it at 1. That
-is the property under test stated as itself, and it is invariant to how
-fast, how loaded, or how instrumented the machine is.
-
-Verified: passes under ASan; passes six consecutive runs with 24 spinning
-processes on 12 cores — the condition that broke all three timing versions;
-and reverting `when_all` to sequential awaits fails it for real
-(`peak concurrency=1`), so it is not vacuous.
-
-`sleep_then` and `run_parallel_sum` became unreachable once the timing
-comparison went away and are deleted rather than left as decoration. That
-also drops this file's `avoid-reference-coroutine-parameters` count from 8
-to 4, below the committed clang-tidy baseline.
-
-### 2026-09-01 — test: release abandoned inner frames in with_timeout::Fail
-
-A full Linux build with GCC 14 / Clang 20 under ASan+LSan found ~1.1 KB
-leaked across 10-11 allocations in `async_tests`, present since the
-initial commit. Reproduced here with macOS `leaks` (LeakSanitizer refuses
-to run on macOS at all, which is exactly why CI never saw this): 11
-leaks / 2080 bytes, the root being a `ROOT CYCLE` on the
-`drive_inner_for_fail_` coroutine frame.
-
-The diagnosis in the report — that `timeout.hpp` needs cleanup logic or a
-`final_suspend` hook — is wrong, and a one-line probe shows why: appending
-`vt.advance_by(500ms)` to the failing case drops it from 6 leaks to 0
-without touching the framework. `Task::start_detached` frees the frame at
-`final_suspend`, and `final_suspend` is only reachable if something
-resumes the coroutine. Two tests parked their inner on a 500ms virtual
-delay, advanced the clock to 100ms so the timer would win, and then let
-the executor die — so the abandoned frame was never resumed, never
-reached `final_suspend`, and was still allocated at exit. A production
-scheduler keeps running, so it always gets there.
-
-Fixed in the tests, where the defect is: `no-token factory + deadline` and
-`parent-cancel beats deadline` now drive the clock past the inner delay
-before the executor goes out of scope. Verified per-case (6 → 0 and 5 → 0)
-and full-suite: 135/135 passing, 402 assertions, 0 leaks / 0 bytes.
-
-Worth stating for the record: the ASan+UBSan gate lives only on the macOS
-job, where LeakSanitizer is unavailable, and the Ubuntu jobs run no
-sanitizers. Leak coverage on Linux is therefore still missing from CI —
-this commit fixes the leak, not the blind spot.
-
-### 2026-09-01 — docs: make the two intro examples explain themselves
-
-Reader feedback: the "30 seconds" snippet was unreadable. `engine`
-appeared from nowhere with no indication of where it comes from, and the
-example never said which parts are ViewModel and which are View — the one
-distinction the whole framework is built around.
-
-Rewritten as two explicitly labelled halves. The ViewModel half is a
-struct with no UI header in sight (and a note that it runs under a console
-test). The View half then answers the question the single-platform version
-provoked — "so do I write the UI in C++ five times?" — by showing the
-wiring for all five adapters in collapsible sections: Qt6 (plain C++),
-UIKit and AppKit (Objective-C++ `.mm`, UI still Storyboard/SwiftUI),
-Android (UI in Kotlin/Compose, C++ only wires and Kotlin keeps listener
-ownership), and Web (no C++ in the browser at all — it runs server-side
-and pushes over SSE). Each is a dozen lines with the same three steps, and
-the point is stated outright: the ViewModel is byte-for-byte identical
-across all five.
-
-Splitting one snippet into five, though, dropped the line that made the
-original worth reading — `vm.people = 4` and the label changing by itself.
-Five wiring blocks and no payoff. There is now a closing section that
-mutates the ViewModel and nothing else, and it doubles as the place to
-document two behaviours a newcomer will otherwise discover by accident:
-changing two properties in a row pushes twice and briefly shows an
-intermediate value, `reactive::batch` collapses that into one push, and if
-the final result equals the current one nothing is notified at all. Those
-counts (2, 1, 0) were measured with a subscription counter, not asserted
-from reading the graph code — the first run of that probe reported 0 where
-1 was expected, because the numbers chosen happened to divide to the value
-already on screen.
-
-Class names are the real ones, verified by grep: `qt6::QtAdapter` /
-`QtView`, `uikit::UIKitAdapter` / `UIKitView`, `appkit::AppKitAdapter` /
-`AppKitView`, `jni::JniAdapter` / `JniView`, `http::HttpAdapter`. The
-first draft invented `Qt6ViewAdapter`, and drafts of the Android and Web
-snippets called `bind_text_oneway` on a `Property<double>`, which does not
-compile — that overload only accepts a `std::string` source. Both were
-caught before committing, the second by compiling the README's own code:
-the ViewModel plus the Qt6 wiring were extracted verbatim into a
-translation unit and type-checked against the real headers, clean. The
-adapter guides also show `BindingEngine engine(adapter)` with a bare
-object, but the constructor takes `shared_ptr<IViewAdapter>`, so the
-README uses `make_shared` throughout.
-
-The Hello-world snippet had the same problem in miniature: `auto sub =`
-with no explanation, and nothing downstream ever using `sub`, which reads
-like dead code. It is the opposite — it is the only thing keeping the
-subscription alive. Now documented as an RAII lifetime handle, with what
-happens if you drop it, plus an explicit `release()` demonstration. All
-four behavioural claims in that comment (initial sync fires immediately;
-updates follow; `release()` silences it; discarding the return value
-detaches on the spot) were verified by compiling and running the snippet
-rather than reasoned about — which is how the missing `"count = 0"` line
-in the expected output was found.
-
-### 2026-09-01 — README: drop the framework comparison table
-
-External review flagged two factual errors in the "how it compares"
-table; auditing the rest of it turned up four more. The table claimed Qt
-has no reactive engine and only "manual `connect`" (Qt 6.0 ships
-`QProperty` / `QBindable` with automatic dependency tracking), that Qt
-needs a per-platform QML rewrite (QML is cross-platform), that Qt has no
-Web story (Qt for WebAssembly has been a supported platform since 5.13),
-and it referenced a Qt class named `QCoroutine` that does not exist — Qt
-has no native `co_await` support at all; the de-facto answer is the
-third-party QCoro.
-
-The individual cells were fixable, but the table itself was the defect: 40
-assertions about four evolving frameworks, each one refutable in seconds,
-none of them load-bearing for a reader deciding whether Aria fits. A wrong
-claim there costs more trust than a bug does — a bug is a mistake of
-craft, a wrong claim about someone else's project is a mistake of
-attitude.
-
-Replaced with a "where Aria fits" section that states the one thing Aria
-does and then lists its **costs** (C++20 floor, no widgets, template layer
-needs recompiles, adapters are on you, young ecosystem), plus an explicit
-poor-fit paragraph pointing at Flutter and Qt Quick for people who want
-the UI to come along. Other frameworks are named only where they are the
-right answer.
-
-Also in this pass:
-
-* `Tests 75+` and `Build` shields were stale hand-maintained numbers →
-  replaced by the live CI workflow badge.
-* The Chinese README still cloned `dqsjqian/aria.git` and `cd aria`;
-  commit d270d06 fixed only the English copy.
-* `README.html` / `README.en.html` deleted along with
-  `scripts/open-readme.sh`. They were hand-maintained mirrors of the
-  Markdown — every doc change had to be made twice, and both copies
-  carried the errors above. GitHub renders Markdown natively.
-* `scripts/README.md` was missing `tidy-gate.sh` and
-  `pick-ios-simulator.py`; `docs/reference/api-style.md` S-41 carried a
-  stray internal annotation.
-
-### 2026-09-01 — clang-tidy gate now enforced
-
-The gate had been running in audit mode: with no baseline file on disk it
-printed its 2289 findings and exited 0. `scripts/clang-tidy-baseline.txt`
-now lands from the CI artifact, so the gate fails on new debt.
-
-Two hazards found while closing this:
-
-* CI installed `brew install llvm`, i.e. whatever is newest. It has since
-  moved to 23.x, and running the same tree under 23.1.0 reports **59 NEW
-  entries** — `readability-trailing-comma`,
-  `cppcoreguidelines-explicit-constructor` and friends that 22.x does not
-  have. That is not new debt, it is a new ruleset, and it would have
-  reddened the gate on an unrelated commit. The LLVM major is now pinned
-  to `llvm@22`, matching the baseline.
-* Because a skew is still possible (a deliberate bump, a local run), the
-  baseline records the version that generated it and the gate warns loudly
-  when the majors differ instead of dumping an unexplained wall of NEW
-  entries. Baseline comment lines are skipped by the comparison.
-
-Verified: self-comparison is clean; injected NEW and GREW cases are both
-caught; the gate exits 1 with the version warning under local 23.1.0; and
-the CI 22.1.8 findings compare clean against the committed baseline.
-
-### 2026-08-31 — error-model verification targets
-
-`docs/reference/error-model.md` §7 was the last section in the tree still
-headed **"P0-ε target mapping (TODO)"**. It named four fuzzers; `ls
-modules/core/fuzz/` confirmed none of them existed. All four now do.
-
-* **`fuzz_async_command_cancellation_no_error`** (E-20 clause 2) — the
-  invariant is *negative*, the kind that rots without anything failing:
-  when cancellation starts leaking onto `last_error`, the UI just grows a
-  spurious red banner on every navigation. Clauses 1 and 2 also compose
-  into something stronger than either alone — because clause 1 clears the
-  error face on `execute()` entry, a cancelled invocation must leave it
-  **clean**, not still showing the previous failure. An implementation
-  that only implements "don't write on cancel" passes a naive test and
-  fails this one. Random `succeed / fail / timeout / cancel` walks against
-  one long-lived command, plus the `fail -> cancel` ordering pinned
-  directly.
-
-* **`fuzz_error_property_equality_gate`** (E-11 / L-21) — a retry loop
-  producing ten identical failures must notify once, not ten times, even
-  though each failure carries a fresh `exception_ptr`. The reference model
-  spells out E-11's field list **without** calling `operator==(Error,
-  Error)`: using the library's own operator would make the assertion a
-  tautology, since mutating the operator would mutate the model with it.
-  Verified by mutation — comparing `inner` inside `operator==` is caught
-  now and was silently accepted by the first draft.
-
-* **`fuzz_validator_field_path`** (E-22 clause 1) — `field_path` is an
-  invariant of the *validator*, and it has four production sites (`rule` /
-  `warning` / and both `end_pending` overloads). The caller-shaped overload
-  is asymmetric on purpose: the framework backfills an **empty**
-  `field_path` but must not clobber one the caller set. A one-line "always
-  assign" breaks only that half, which is exactly what this fuzzer
-  catches.
-
-* **`fuzz_error_from_exception_table`** (E-13 / E-12) — the mapping is an
-  ordered `catch` chain, and `expects_inner` follows the *factory* each
-  branch calls rather than the exception's richness:
-  `Error::user_error` has no `inner` parameter, so the two `UserError`
-  branches drop the `exception_ptr`, while `catch (...)` forwards it — a
-  bare `throw 42` ends up **with** an inner ptr. Counter-intuitive enough
-  that "tidying" it would silently change observable behaviour.
-
-Each fuzzer was reverse-verified by deliberately breaking the
-implementation and confirming a real failure: swapping the
-`out_of_range` mapping, clobbering the caller's `field_path`, leaking
-cancellation onto the error face, and adding `inner` to `operator==` all
-produce failures now.
-
-`error-model.md` §7 is now **"Verification targets"** and documents the
-non-obvious parts of each contract (the clause 1 + 2 composition, the
-tautology trap in the equality model, the backfill asymmetry, the
-factory-driven `inner` retention) so the next reader does not have to
-rediscover them from the assertions.
-
-
-
-`docs/reference/diagnostics.md` §7 was headed **"P0-ε target mapping
-(TODO)"** and listed four verification targets. None of the four existed.
-The trace-sink machinery — install/clear racing, exception swallowing,
-scoped nesting, and the zero-overhead fast path — had no fuzzer and no
-bench, while `lifecycle.md`'s seven `L-N` fuzzers were all present. That
-gap mattered more after the race-trace work landed, since arbitration
-events publish from timer and worker threads.
-
-All four now exist and run in the ordinary suites:
-
-* **`fuzz_trace_sink_install_race`** (D-21) — publisher thread against
-  installer thread. Each sink owns a heap guard that flips on
-  destruction, so a sink invoked after its own destruction becomes a
-  counted failure instead of a read of freed memory that only ASan might
-  notice. The race requires a swap landing *between* the snapshot load
-  and the invocation, which no single-threaded test produces.
-
-* **`fuzz_trace_sink_throw_swallow`** (D-22) — throws on a rotating
-  schedule including a type that does **not** derive from
-  `std::exception` (the contract is `catch (...)`), across all four
-  publish overloads, and verifies the slot survives: an escaping
-  exception must not clear the sink as a side effect.
-
-* **`fuzz_trace_sink_scoped_nesting`** (D-23) — random-depth scope stacks
-  with a bare `install_trace_sink` injected mid-stack, asserting which
-  sink is exposed at every unwind step.
-
-* **`aria_bench_trace_sink`** (D-24) — a comparison rather than an
-  absolute number: the gated no-sink path must sit within noise of a bare
-  `has_trace_sink()`, and the ungated variant must stay visibly above it,
-  or the AD2 gating convention buys nothing. Measured on an idle
-  M-series host: gate 7.9ns p99, fast path 8.5ns, ungated 10.2ns,
-  installed sink 37.8ns — the fast path is 0.6ns above a bare gate,
-  which is the D-24 claim quantified.
-
-`aria_fuzz` now carries 17 cases / ~2.0M assertions. The four new bench
-rows are registered in `benchmark/thresholds.json` (both the generic and
-`macos-arm64` blocks) and in `scripts/check-bench.sh`, which the script's
-own comment requires; `check-bench.sh` reports 12/12 metrics within
-budget.
-
-Writing D-23 corrected a wrong assumption rather than finding a
-framework bug: the intuitive model ("a bare install stays visible for
-every level deeper than where it happened") holds only when
-`bare_at + 1 == depth - 1`. Verified against the implementation with a
-throwaway probe; the fuzzer now computes the expectation per level and
-the reasoning is recorded next to it.
-
-Running the extended suite under the `asan` flavor also surfaced a
-**pre-existing UB in `fuzz_async_command_dtor`**, unrelated to the new
-work: the command was executed with `static_cast<int>(rng.u32())` over
-the full 32-bit range, and the action body's `x * 2` overflowed for large
-negatives. UBSan aborted, taking the whole fuzz binary down — so the
-`asan` flavor had never been getting a clean fuzz run. The argument is
-incidental to what that fuzzer races (dtor vs `execute`), so it is now
-bounded.
-
-### 2026-08-31 — UIKit table-source tests, and a roadmap correction
-
-`UIKitTableSource` was the only one of the four list/table bridges with no
-test at all — Qt6 had `test_list_model.cpp`, AppKit
-`test_appkit_table_source.mm`, JNI now `test_jni_list_source.cpp` — so its
-row arithmetic and its derived-list support were carried entirely by
-review.
-
-* **`test_uikit_table_source.mm`**: six cases covering every `ListChange`
-  variant, `shared_ptr` identity preservation across a Move, out-of-range
-  `at()`, `FilteredList`, `MappedList<Source, Target>` identity, and
-  teardown detaching from both the table and the source. Registered as a
-  binary separate from `test_uikit_conformance`, so a table regression
-  names itself in CI instead of hiding inside "conformance".
-
-* **CI**: the `uikit` job now builds and runs both simulator targets on
-  the one booted device.
-
-Verified in an actual iOS simulator (6/6 cases, 43 assertions), not merely
-compiled; breaking `apply_move_`'s insertion index fails three of them.
-No framework code changed — this is coverage for shipped behaviour.
-
-The roadmap item this closes, *Derived collections → UI adapter wiring*,
-turned out to be **already implemented**: all four adapters accept their
-source through `requires ::aria::ListSourceOf<L, T>`, so every derived
-list — including `DistinctList` / `PagedList` / `GroupedList`, which the
-item never mentioned — already binds without a manual sync layer. The
-entry was describing work that no longer existed. It is now in `Landed`
-recording that, and `docs/ROADMAP.md`'s maintenance rule gained a
-"check the code before working an item" clause, because a stale roadmap
-claim invites re-implementing shipped API.
-
-### 2026-08-31 — JNI list source (RecyclerView)
-
-Qt6, UIKit and AppKit each shipped a list/table source; JNI shipped none,
-so the documented Android workaround was to join list items with `"\n"`
-on the C++ side and split them back in Kotlin — discarding item identity,
-per-row diffing and selection.
-
-* **`JniListSource<T>`** (`aria/adapters/jni/JniListSource.hpp`) accepts
-  any `aria::ListSourceOf<L, T>` — the same concept the other three
-  adapters consume — and maps `ListChange<T>` onto the RecyclerView
-  vocabulary: `notifyItemInserted` / `notifyItemRemoved` /
-  `notifyItemChanged` / `notifyItemMoved` / `notifyDataSetChanged`. Rows
-  stay `std::shared_ptr<T>`, so identity survives the hop.
-
-* **`JniRecyclerNotifier`** (`aria/adapters/jni/JniRecyclerNotifier.hpp`)
-  is the JNI half: it holds a global ref to the managed
-  `RecyclerView.Adapter`, resolves the `notifyItem*` method IDs once
-  (reflection per notification would put JNI lookups on the scroll path),
-  and exposes `sink()`. `valid()` reports a failed lookup instead of
-  silently dropping updates.
-
-The two are separate on purpose. RecyclerView.Adapter lives on the
-managed side and cannot be held as a widget pointer the way Qt / UIKit /
-AppKit hold theirs, so the notification target is a `NotifySink`
-callable — which also means **`JniListSource` has no `<jni.h>`
-dependency and its diffing runs in the ordinary host test suite**. The
-new `jni_list_source` ctest target (registered under
-`modules/core/tests/`, not the ANDROID-gated adapter tests) covers all
-six change kinds, derived lists, identity preservation, out-of-range
-access and detach-on-destroy. Previously the entire JNI adapter was
-unreachable from a host build, so a list bridge added there would have
-had zero executed assertions.
-
-Scope matches the other three adapters: no new collection model, no
-Compose-specific API, and no thread marshalling — Aria owns no looper
-abstraction, so a producer that emits off-main wraps `sink()` in a
-`Handler` post. Documented in `docs/guide/adapters/jni.md`, including the
-contract that `notifyItemMoved` takes the raw `(from, to)` pair with no
-Qt-style `+1` adjustment (pinned by test — it is the classic porting
-bug).
-
-### 2026-08-31 — race-aware async trace
-
-`with_timeout`, `when_any` and `when_all` already arbitrated a race
-internally, but published nothing: only `AsyncCommand` and
-`AsyncResource` reached the `TraceSink`, so "which participant won, and
-why did the others stop" was invisible to tooling that could already see
-every reactive flush and binding dispatch.
-
-* **Six arbitration events**, specified as **D-31.1** in
-  `docs/reference/diagnostics.md`: `race_start` / `race_won` /
-  `race_timeout` / `race_loser_cancel` / `race_parent_cancel` /
-  `race_end`, under the existing `TraceCategory::Async`. No new category,
-  no new payload field — `trace::Async`'s `source` names the combinator
-  (`with_timeout` / `when_any` / `when_any_cancellable` / `when_all`) and
-  `generation` carries the per-op number (participant count, winner
-  index, or losers signalled).
-
-* **Exactly one of `race_won` / `race_timeout` / `race_parent_cancel`
-  fires per race** — they are the three mutually exclusive outcomes of
-  one CAS, published from inside the already-taken branch. A losing
-  participant that finishes later publishes nothing, so the event count
-  does not grow with participant count.
-
-* **`race_loser_cancel` is one event per race, not per loser**, with the
-  number of losers signalled in `generation`. An N-way race stays O(1)
-  events.
-
-* `race_timeout` carries `Error::timeout(...)` and `race_parent_cancel`
-  carries `Error::cancellation(...)`, consistent with D-12.
-
-New internal header `aria/async/detail/race_trace.hpp` holds the publish
-helper and the op / source spellings, so the `has_trace_sink()` gate
-(AD2) exists once rather than at each of the ten arbitration points, and
-a misspelled op is a compile error instead of an event no filter matches.
-
-Zero cost when no sink is installed: every publish goes through the same
-one-load-and-branch gate as the rest of the diagnostic protocol, asserted
-by a no-sink case in `test_async_diagnostics.cpp`. No public API change
-and no behavioural change to arbitration itself — the 129 pre-existing
-async tests pass untouched.
-
-### 2026-08-31 — deterministic `Container` teardown
-
-Fixes a real, timing-dependent defect rather than adding surface area:
-`runtime::Container` stored singletons in an `unordered_map` and released
-them via `clear()`, so teardown order was **unspecified**. A service
-holding a reference to another service could observe a destroyed
-dependency, and whether it did depended on hash order — the worst kind of
-bug to reproduce.
-
-* **Teardown is now reverse registration order** in both `clear()` and
-  `~Container()`. Register providers before consumers and the container
-  will not hand a destroyed dependency to a destructor. Singletons and
-  factories share one order (previously two independently cleared
-  tables), and re-registering a type replaces the instance while
-  **keeping its original position** — the value changed, the dependency
-  order did not.
-
-* **`~Container()` no longer relies on the default member wipe.** It runs
-  the same ordered path as `clear()`; previously the destructor inherited
-  `unordered_map`'s order even for callers that never called `clear()`.
-
-* **Each value is destroyed with the internal mutex released**, so a
-  service destructor may call back into the container (`resolve` / `has`
-  / `register_*`) without self-deadlocking — the A11 hazard, one layer
-  down. Entries not yet reached stay resolvable, so a consumer's
-  destructor can still reach a provider registered before it.
-
-No API change: no new type, no new method, no signature change. The
-contract is **L-40** in `docs/reference/lifecycle.md`, and
-`test_container.cpp` pins it with five cases — reverting to forward order
-fails four and *deadlocks* the re-entrant-destructor one.
-
-Out of scope, deliberately: full dependency-graph-ordered teardown, which
-would require recording the resolution graph during construction. See
-`docs/ROADMAP.md` → *Evaluated and declined*.
-
-### 2026-08-21 — bindable derived values, adapter-owned views, adapter base
-
-First pass over the 2026-08 field-review triage (see `docs/ROADMAP.md`
-→ *Landed*). All additive; no existing API changed behaviour.
-
-* **`Computed<T>` is bindable.** New concepts in `aria/concepts.hpp` —
-  `ReadOnlyReactive`, `ReadOnlyReactiveOf<T>`,
-  `ReadOnlyReactiveOptional` — describe "readable + observable", which
-  both `Property<T>` and `Computed<T>` satisfy. Every one-way binder now
-  accepts them: `bind_*_oneway` (text / bool / int / int64 / uint64 /
-  float / double), `bind_visible`, `bind_enabled`,
-  `bind_text_projected`, `bind_optional_text`,
-  `bind_text_converted_oneway`. A derived display value no longer needs a
-  mirror `Property` plus a hand-written `on_changed`.
-
-  The shipped `Property<T>&` overloads were kept next to the new
-  constrained templates, so exported symbols keep their ABI and a
-  `Property` argument still selects the non-template overload. **Two-way
-  binders remain `Property`-only** — a computed value has no write-back
-  path, so `bind_text(computed, view)` stays a compile error, asserted
-  statically in `test_binding_readonly_source.cpp`.
-
-* **`BindingEngine::adopt(IView&, Subscription)`** hands an arbitrary
-  subscription to the view's per-view bucket, released on view-destroy or
-  engine teardown. This is the escape hatch for anything the typed
-  `bind_*` surface does not cover, and it removes the "process-global
-  subscription vector that never releases" workaround.
-
-* **Adapters own the handle → `IView` mapping.**
-  `QtAdapter::view_for(QObject*)`, `AppKitAdapter::view_for(NSView*)` and
-  `UIKitAdapter::view_for(UIView*)` cache one wrapper per native handle,
-  so repeated calls share a single subscription bucket. Qt evicts on
-  `QObject::destroyed`; the ARC-based adapters retain their handle and add
-  `release_view(handle)` for hosts that discard a control early. All
-  three destroy cached views outside the adapter mutex, because view
-  teardown re-enters the adapter's own bridge cleanup.
-
-* **`ViewAdapterBase`** (`aria/binding/view_adapter_base.hpp`) — opt-in
-  base defaulting all 25 `IViewAdapter` operations to the compliant L-39
-  unsupported path (warn through `runtime::Logger` under the stable
-  `<platform>_adapter` category, then return a safe default). A new adapter overrides `platform_name()` plus only what
-  its toolkit supports. `report_unsupported` is `virtual`.
-  `IViewAdapter` itself is unchanged.
-
-* **`DispatcherExecutor` / `DispatcherScheduler`**
-  (`aria/runtime/dispatcher_executor.hpp`) bridge `IDispatcher` to
-  `IExecutor` / `IDelayedScheduler`. Previously these lived only inside
-  the Qt demo, so every host copied them.
-
-* **Diagnosable executor injection.** The three `AsyncCommand` executor
-  errors now name the remedy, not just the violation, and the startup
-  ordering constraint is contract **L-5b** in
-  `docs/reference/lifecycle.md`: platform executors and timers must be
-  installed before any `AsyncCommand`-owning view model is constructed.
-
-* **Docs.** `docs/guide/binding.md`'s quick reference is now exhaustive
-  (previously omitted the `bind_*_oneway` numerics,
-  `bind_text_converted*`, `bind_view_lifetime` and `adopt`, and never
-  mentioned `Computed`). Cookbook recipe 8 starts from `ViewAdapterBase`
-  and states that the conformance battery ships with the public headers.
-
-* **One flagship application instead of two demo suites.** User-facing
-  integration scenarios now live only in
-  [AriaTools](https://github.com/dqsjqian/AriaTools). The former
-  `examples/` tree is removed from Aria; its contract value moved into
-  module tests and `tests/acceptance/`: the TodoMVC derived-collection
-  workflow is a core test, cross-DSO `IProperty` remains a real shared-
-  library gate, and UIKit conformance runs as a standalone simulator
-  target rather than inside a sample app.
-
-* **UIKit conformance exposed two hidden integration defects.** The CMake
-  target now links CoreGraphics explicitly, and its double-value callback
-  reads both `UISlider` and `UIStepper` senders correctly instead of
-  unconditionally treating every `UIControl` as a slider.
-
-* **JNI managed-event ingress.** `JniAdapter::notify_*` completes the
-  Java/Kotlin → C++ half of two-way binding. Android listeners retain native
-  listener ownership and forward text/bool/numeric/click events through the
-  same `JniView` wrapper used by `BindingEngine`; unbound channels are safe
-  no-ops. The bridge snapshots shared ownership before emitting, so view
-  teardown cannot invalidate an in-flight callback.
-
-### 2026-06-09 — submodule-friendly build + HTTP escape hatch
-
-Aria is now safe to consume via `add_subdirectory()` from a parent CMake
-project that:
-
-* uses its own `CMAKE_INSTALL_PREFIX`,
-* builds (or finds) its own OpenSSL,
-* wants to register custom REST routes on aria::http's listening socket.
-
-Concrete changes:
-
-* All references to `CMAKE_SOURCE_DIR` in Aria's own CMake files were
-  replaced with `PROJECT_SOURCE_DIR` (`CMakeLists.txt`,
-  `cmake/BuildOpenSSL.cmake`, `cmake/PackageRelease.cmake`,
-  `modules/adapters/http/CMakeLists.txt`). When Aria is the top-level
-  project the two variables are identical; when Aria is a submodule the
-  former mis-resolves to the parent project's root and breaks
-  `third_party/{openssl,cpp-httplib,nlohmann_json}` paths.
-* `cmake/BuildOpenSSL.cmake` now early-returns when the parent project
-  has already defined an `openssl_external` target, instead of aborting
-  with a duplicate-target error. The early-return is contractual — if
-  the parent provides the target it MUST also expose
-  `OPENSSL_INCLUDE_DIR` plus `OPENSSL_LIBRARIES` (or
-  `OPENSSL_SSL_LIBRARY`/`OPENSSL_CRYPTO_LIBRARY`) so consumers like
-  `find_package(OpenSSL)` keep working. Failing to do so is a hard
-  configure error with a helpful message.
-* `cmake/PackageRelease.cmake` is now only included when
-  `PROJECT_IS_TOP_LEVEL` is true. Previously it would
-  `set(CMAKE_INSTALL_PREFIX ... CACHE PATH "" FORCE)` even as a
-  submodule, silently hijacking the parent project's install prefix.
-* `aria::http` exposes `HttpAdapter::native_server() -> httplib::Server&`,
-  a strongly-typed escape hatch for consumers that want to register
-  their own REST routes / static mounts / chunked responses on the same
-  listening socket. The cpp-httplib include is now PUBLIC over
-  `BUILD_INTERFACE` only — installed consumers still see the
-  forward-declared `httplib::Server` in the header but cannot reach the
-  implementation, keeping the high-level API the canonical surface.
-  Stability of `native_server()` follows `cpp-httplib`'s.
-
-### 2026-06-08 — HTTP/REST/SSE adapter
-
-A new platform adapter — `aria::adapters::http::HttpAdapter` — landed
-under `modules/adapters/http/`. It is the **fourth production adapter**
-alongside Qt6, AppKit and UIKit, and lets a single ViewModel drive a
-browser frontend over a small JSON REST + Server-Sent-Events protocol
-without leaving the `IViewAdapter` contract.
-
-* **HTTP via `cpp-httplib`** (Yuji Hirose, MIT, vendored single-header).
-  Routing, chunked SSE streams, worker thread pool — all from upstream.
-* **JSON via `nlohmann::json`** (Niels Lohmann, MIT, vendored
-  single-header). Fuzzed, UTF-8-correct, line/column-precise parse
-  errors.
-* **HTTPS via vendored OpenSSL 3.5.x** (Apache-2.0). Built from source
-  by `cmake/BuildOpenSSL.cmake` so deployments don't depend on the
-  user's system OpenSSL. TLS 1.2 / 1.3, optional mTLS via client CA
-  bundle. Configurable via `HttpAdapterConfig::tls_cert_file` /
-  `tls_key_file` / `tls_ca_file` / `tls_min_version`. Disable with
-  `-DARIA_HTTP_ENABLE_TLS=OFF` for HTTP-only builds.
-* **Vanilla-JS SDK** — `modules/adapters/http/web-sdk/aria_client.js`,
-  a ~250 LOC pure-ESM module that works in any modern browser without
-  a build step.
-* **Bidirectional binding** — server-side `Property<T>` changes push
-  via SSE; browser-side updates land back through the standard
-  `on_text_changed` / `on_click` etc. callbacks.
-* **`examples/4-web-mvvm`** — working bidirectional demo with a
-  counter + greeting + reset, exercising state push, click events,
-  custom commands, and HTTPS.
-* **RFC** — `docs/rfc/0001-http-adapter.md` documents the protocol
-  design, threading model, security defaults, and decision log.
-
-WebSocket support is intentionally out of scope: the SSE protocol
-covers >95% of the "ViewModel state push" use case, and the adapter's
-abstraction is deliberately closed-set so downstream consumers don't
-have to choose between transports.
-
-### Latest framework-grade hardening (P1 capability completion pass)
-
-This pass turns five P1 tracks into numbered, contract-bound primitives
-that join the framework's promise surface. Each item is referenced by
-ID from the canonical docs so a failing assertion can be traced to its
-authoritative description.
-
-* **P1-A `Loadable<T>` standard loadable view-model** — a
-  five-state sum type (`Idle / Loading / Refreshing / Success /
-  Error`) at par with SwiftUI `Task.Result` / Compose `LoadState`.
-  Lives in `aria/loadable.hpp` (LO-1..LO-6) and is wired into
-  `AsyncResource` via a derived `Property<Loadable<T>>` written
-  synchronously at every state-mutation point. Pinned by 15 LO-N
-  test cases plus four `AsyncResource <-> Loadable` interconversion
-  cases (success / error+SWR / clear -> Idle / refresh -> Refreshing).
-
-* **P1-B `AsyncValidator<T>` first-class async validation** —
-  V-1 latest-wins, V-2 pending semantics, V-3 cancellation never
-  surfaces as Error, V-4 `ValidationKey + rule_id`, V-5 identical-
-  value de-duplication, V-6 lifetime cancel-on-detach. Lives in
-  `aria/async/async_validator.hpp`. Drive-by fix: `CancellationSource`
-  destructor is now safe on a moved-from instance (was a SIGSEGV
-  trigger in `state.cancel = CancellationSource{}` patterns). Pinned
-  by `test_async_validator.cpp` (4 InlineExecutor V-N cases plus 4
-  `MainThreadExecutor + ThreadPoolExecutor` interleaving cases that
-  exercise stale-drop, cancellation-not-Error, destruction-cancels-
-  in-flight, and validator-dies-before-rule-completes).
-
-* **P1-C derived collections completion** — three new collections
-  with rigorous, source-ordered incremental contracts:
-  `DistinctList<T, Key>` (PD-1..PD-5, slot-id-ordered visible vector
-  + per-key duplicate bag, O(N_visible) per derived event in the
-  worst case, O(1) amortised on tail push), `PagedList<T>`
-  (PG-1..PG-5, O(page_size) source updates and re-window),
-  `GroupedList<T, Key>` (PGR-1..PGR-6, per-group inner
-  `ObservableList<T>`, outer slot anchored to the seed item's source
-  position). All three never silently fall back to `Reset` for a
-  single source mutation. PD-2 / PGR-4 explicitly cover the
-  middle-insert case: a new key / group inserted between two
-  existing source positions lands at the corresponding derived /
-  outer slot rather than being appended to the end. Pinned by 30
-  PD/PG/PGR cases (4 of which are dedicated middle-insert / prepend
-  / frozen-position regressions). Bench rows in
-  `aria_bench_derived_list` at n=10⁵: DistinctList push_back tail
-  new key ~3.2 µs, PagedList push_back outside window ~400 ns,
-  PagedList page_index hop ~7.5 µs, GroupedList push_back into
-  existing group ~900 ns.
-
-* **P1-D performance baselines and complexity contract** —
-  `docs/performance.md` (PERF-1..PERF-5) pins HONEST complexity
-  bounds for every public reactive / list / validator / async /
-  diagnostics / loadable / binding / ABI operation. PERF-2 hard
-  rule: derived collections never silently emit `Reset` in response
-  to a single source mutation; the worst-case envelope is
-  O(N_visible) per derived event (matching `FilteredList` /
-  `SortedList`). The baseline snapshot anchored at n=10⁵ is a
-  PERF-5 regression threshold, not a complexity claim. Anti-pattern
-  table covers the recurring performance traps (`source.snapshot()`
-  in a hot path, missing `has_trace_sink()` gate, mutating in
-  `Computed`, etc.).
-
-* **P1-E Navigator protocol upgrade** — `binding/navigation.hpp`
-  now carries N-1 `Presentation::Push` vs `Presentation::Modal` per
-  entry with `dismiss_modal()`, N-2 typed result passing via
-  `push_for_result<R>(...)` returning `std::shared_future<
-  std::optional<R>>` and `dismiss_with<R>(value)`, N-3 a per-entry
-  `CancellationSource` exposed by `top_token()` so navigating away
-  cancels in-flight entry work, and N-4 deep-link routing via
-  `register_route("users/{id}", factory)` + `route("users/42",
-  opts)` with `RouteOptions{clear_stack, presentation}`. Existing
-  `push / pop / replace / clear / pop_to_root` API is fully backwards
-  compatible. Pinned by 7 N-N cases (modal vs push, dismiss_with
-  type-mismatch fallback, navigator destruction resolves pending
-  result to nullopt, deep-link clear_stack and Modal opts).
-
-### Latest framework-grade hardening (P0 hard-bedrock pass)
-
-This pass turned every "happy path API" into a numbered, contract-bound
-invariant. Each item is referenced by ID from the canonical docs so a
-failing assertion can be traced to its authoritative description.
-
-* **P0-α.1 ValidationKey / field-path protocol** — every validator
-  message is now keyed by `ValidationKey { field_path, rule_id }` and
-  flows into an `aria::Error` (kind = `Validation`). `FormValidator`
-  cross-field rules use empty `field_path` + `form_rule_<N>` defaults.
-* **P0-α.2 Unified `aria::Error` / `ErrorKind` taxonomy** — eight-kind
-  enum (`UserError / Validation / AsyncFailure / Cancellation /
-  Timeout / BindingFailure / GraphCycle / InvariantViolation`),
-  copyable value type, `Property<std::optional<Error>>`-friendly,
-  `from_exception()` mapping and per-subsystem factories. Validator,
-  AsyncCommand (`last_error` + convenience `last_error_message`) and
-  AsyncResource (`error` + `error_message`) all converged onto it; the
-  protocol is pinned in `docs/error-model.md` (E-N IDs) and verified
-  by `test_error_model.cpp`.
-* **P0-α.3 List diff contract + framework conformance** —
-  `docs/list-diff-contract.md` (LD-N IDs) chair-rules `Insert /
-  Remove / Replace / Move / Reset / ItemChanged` semantics; new
-  `test_list_conformance.cpp` mirrors every event against
-  `ObservableList::snapshot()` so any adapter has a ready reference
-  to consume.
-* **P0-β Lifecycle invariants** — `docs/lifecycle.md` collects every
-  invariant the framework already promises (`L-N` IDs across graph
-  thread affinity, subscription, computed dynamic deps,
-  unsubscribe-during-emit, view-destroy drop, async cancel/dtor).
-  Verified by `test_lifecycle_invariants.cpp` and stress-verified by
-  the new fuzz suite.
-* **P0-γ Unified diagnostics** — `aria::TraceEvent` +
-  `aria::TraceSink` (`install_trace_sink()` / `clear_trace_sink()` /
-  RAII `ScopedTraceSink`). Six subsystems now emit
-  events on the same channel: reactive graph (`graph.flush.*`),
-  AsyncCommand (`async_command.*`), AsyncResource
-  (`async_resource.*`), Validator (`validation.*`), BindingEngine
-  (`binding.*`), ObservableList / derived collections (`list.*`).
-  Pinned in `docs/diagnostics.md` (D-N IDs); verified by
-  `test_diagnostics.cpp`.
-* **P0-δ API style audit** — `docs/api-style.md` (S-N IDs) collects
-  the namespace, naming, error, lifecycle and async-entry style
-  contracts; concept constraints + `static_assert` messages render
-  the first IDE diagnostic at the call site instead of 30 layers of
-  SFINAE.
-* **P0-ε Reliability / fuzz suite** — seven framework-level fuzzers
-  hammer the lifecycle invariants. Default modest run (50k
-  iterations / fuzzer) finishes in ~1.5s; nightly runs override via
-  `ARIA_FUZZ_ITERS=1000000` to hit the headline lifecycle.md
-  numbers. Coverage:
-  `fuzz_signal_unsubscribe_during_emit` (L-13),
-  `fuzz_computed_dynamic_dep` (L-17),
-  `fuzz_reactive_reentrant_set` (L-20),
-  `fuzz_binding_view_destroy_race` (L-32),
-  `fuzz_observable_list_mutation_storm` (L-31),
-  `fuzz_cancellation_race` (L-36),
-  `fuzz_async_command_dtor` (L-37). Reproducible via
-  `ARIA_FUZZ_SEED=...`.
-
-All P0 items above are **green**: 9/9 ctest suites pass, including the
-new `fuzz_tests` (≥ 860k assertions on default settings).
-
-### Core (reactive layer)
-
-* `Property<T>` / `Computed<T>` / dependency `Graph` with topological
-  flush, cycle detection and reentrancy-safe notification.
-* `IProperty` type-erased view (`get_any` / `set_any` / `subscribe_any`
-  / `type`) implemented by `Property<T>`, enabling cross-TU plugin
-  scenarios with a measured ~5–7 ns vcall overhead vs template-direct.
-* `ObservableList<T>` with range ops (`insert_range` / `remove_range`
-  / `move`), `ListChangeKind::{Insert,Remove,Replace,ItemChanged,Move,Reset}`
-  and O(1) `index_of`.
-* Derived collections — `FilteredList<T>` / `SortedList<T>` /
-  `MappedList<Source,Target>` — with strict incremental contracts
-  (predicate / comparator / mapper changes never collapse to a full
-  `Reset`; `ItemChanged` crossing a sort boundary emits `Move`).
-* `GraphInspector` — flush-trace callbacks (enqueue / skip / execute /
-  duration_us), full cycle path (`A -> B -> C -> A`), debug-time
-  detection of `Computed` writes into `Property`, auto-named nodes.
-
-### Async (coroutine layer)
-
-* `IExecutor` interface with safety capabilities + `executor_traits`
-  / concept; `InlineExecutor`, `ThreadPoolExecutor`,
-  `MainThreadExecutor` (production-grade: owner affinity, recursive
-  drain, CV blocking, `run_one`).
+### 2026-09-01 — 发布 1.2.0
+
+本次发布无API变更，仅进行文档如实说明，并新增两个实际起作用的门控机制：README不再声称与其他框架相关，clang-tidy基线被强制执行，且一组异步测试不再在Linux上泄露废弃的协程帧。
+
+### 2026-09-01 — test: 断言 when_all 的并发性通过观察它
+
+`when_all: real parallelism` 在本次发布中被重写三次，且在 CI 上失败了三次，而 `when_all` 本身是正确的。第三次失败确定了问题：`parallel=216ms` 对比 `sequential baseline=220ms`，在同一台运行器上几分钟后测量。
+
+三个真正重叠的50毫秒睡眠无法达到216毫秒。这个数字几乎全部是固定开销——在一个经过净化的3核运行环境中，线程池调度和仪器化占据了50毫秒的睡眠时间，而经过的时间中不再包含任何重叠信息。第一个版本的固定上限和第二个版本的基准不匹配都是真实的错误，但第三个版本在方法上是正确的，仍然失败了，因为没有任何系数能够挽救一个信号完全丢失的测量结果。
+
+因此，测试不再测量持续时间。`ConcurrencyProbe` 计数同时执行的任务体数量，并保持一个最高水位标记：重叠的子节点将其推至 3，串行的子节点则保持为 1。这是被测试的属性，且与机器运行速度、负载或 instrumentation 无关。
+
+验证通过：在 ASan 下通过；在 12 核上运行 24 个 spinning 进程的六次连续运行中通过——这是破坏所有三个定时版本的条件；将 `when_all` 恢复为顺序 await 会使其失败（`peak concurrency=1`），因此并非空话。
+
+`sleep_then` 和 `run_parallel_sum` 在时间比较移除后变得不可达，因此被删除而非作为装饰保留。这也将此文件的 `avoid-reference-coroutine-parameters` 计数从 8 降至 4，低于已提交的 clang-tidy 基线。
+
+### 2026-09-01 — test: 在 with_timeout::Fail 中释放被放弃的内部帧
+
+在 `async_tests` 中，使用 GCC 14 / Clang 20 在 ASan+LSan 下进行完整 Linux 构建时，发现约 1.1 KB 的内存泄漏，涉及 10-11 次分配，该问题自初始提交以来一直存在。此处使用 macOS `leaks` 工具复现（LeakSanitizer 在 macOS 上完全无法运行，因此 CI 从未发现此问题）：11 次泄漏 / 2080 字节，根本原因是 `drive_inner_for_fail_` 协程帧上的 `ROOT CYCLE`。
+
+报告中的诊断 —— 认为 `timeout.hpp` 需要清理逻辑或 `final_suspend` 钩子 —— 是错误的，一行探针就说明了原因：将 `vt.advance_by(500ms)` 添加到失败用例中，泄漏数从 6 降至 0，而无需修改框架。`Task::start_detached` 在 `final_suspend` 处释放帧，而 `final_suspend` 仅在 coroutine 被恢复时才可到达。两个测试将内部挂起在 500ms 虚拟延迟上，将时钟推进到 100ms 以使定时器获胜，然后让执行器终止 —— 因此被放弃的帧从未被恢复，从未到达 `final_suspend`，并在退出时仍被分配。生产调度器持续运行，因此总能到达。
+
+修复了测试中的缺陷，其中缺陷为：`no-token factory + deadline` 和 `parent-cancel beats deadline` 现在会在执行器超出作用域之前，将时钟推进到内部延迟之后。每个案例均已验证（6 → 0 和 5 → 0），全测试套件通过：135/135 个测试通过，402 个断言，0 个内存泄漏 / 0 字节。
+
+值得注意的是：ASan+UBSan 的组合仅存在于 macOS 任务中，因为在 macOS 上 LeakSanitizer 不可用，而 Ubuntu 任务则不运行任何 sanitizers。因此，Linux 上的内存泄漏检测在 CI 中仍存在空白——本次提交修复的是泄漏问题，而非检测盲区。
+
+### 2026-09-01 — 文档：使两个入门示例自行解释
+
+读者反馈：30秒示例难以理解。`engine` 出现得毫无征兆，没有任何说明其来源，示例也未明确指出哪些部分是 ViewModel，哪些是 View —— 这正是整个框架的核心区别。
+
+ViewModel部分是一个没有UI头文件的结构体（并附注说明其在控制台测试中运行）。View部分则回答了单平台版本引发的问题——“我是否需要用C++编写五次UI？”——通过可折叠的五个适配器连接方式展示：Qt6（纯C++）、UIKit和AppKit（Objective-C++ `.mm`，UI仍为Storyboard/SwiftUI）、Android（UI在Kotlin/Compose，C++仅负责连接且Kotlin持有监听器所有权）、Web（浏览器中完全不使用C++——其在服务端运行并通过SSE推送）。每个部分都是十二行，包含相同的三个步骤，明确指出：ViewModel在所有五个平台上的字节完全一致。
+
+虽然将一个代码片段拆分为五个部分，但原句中使原文值得一读的那行代码 `vm.people = 4` 以及标签自行变化的特性被去掉了。五个 wiring 块却没有回报。现在有一个关闭的区块，它只修改 ViewModel 而不执行其他操作，同时它也作为记录两个新来者否则会偶然发现的行为的地方：连续更改两个属性会触发两次推送并短暂显示中间值，`reactive::batch` 会将这些合并为一次推送，如果最终结果等于当前值则完全不通知。这些计数（2, 1, 0）是通过订阅计数器测量的，而不是从读取图代码中断言得出的——该探针第一次运行时报告为 0 而预期为 1，因为所选数字恰好等于屏幕上已有的值。
+
+类名是经过 grep 验证的真实名称：`qt6::QtAdapter` / `QtView`，`uikit::UIKitAdapter` / `UIKitView`，`appkit::AppKitAdapter` / `AppKitView`，`jni::JniAdapter` / `JniView`，`http::HttpAdapter`。最初的草案发明了 `Qt6ViewAdapter`，而 Android 和 Web 片段的草案在 `Property<double>` 上调用了 `bind_text_oneway`，这无法编译——该重载仅接受 `std::string` 类型的源。两者在提交前都被发现，第二个通过编译 README 自己的代码被发现：ViewModel 加上 Qt6 的绑定被原封不动地提取到翻译单元中，并与真实头文件进行类型检查，过程干净。适配器指南也展示了 `BindingEngine engine(adapter)` 使用裸对象，但构造函数接受的是 `shared_ptr<IViewAdapter>`，因此 README 中全程使用 `make_shared`。
+
+示例中的“Hello-world”片段同样存在简化版的问题：`auto sub =` 没有解释，且后续代码从未使用 `sub`，这看起来像是死代码。实际上相反——它正是保持订阅活动的唯一因素。现在它被文档化为一个 RAII 生命周期句柄，说明了如果丢弃它会发生什么，还包含一个显式的 `release()` 示例。该注释中提出的四个行为声明（初始同步立即触发；更新随后发生；`release()` 会静音；丢弃返回值则立即断开连接）均通过编译并运行示例片段进行验证，而非通过推理得出——这也是预期输出中缺失的 `"count = 0"` 行被发现的方式。
+
+### 2026-09-01 — README: 删除框架对比表格
+
+外部评审指出“如何比较”表格中有两个事实性错误；对其余内容进行审计后又发现了四个错误。表格声称 Qt 没有响应式引擎，只有“手动 `connect`”（Qt 6.0 提供了 `QProperty` / `QBindable`，具备自动依赖跟踪），声称 Qt 需要为每个平台重写 QML（QML 是跨平台的），声称 Qt 没有 Web 支持（Qt for WebAssembly 自 5.13 版本起已成为支持平台），并引用了一个名为 `QCoroutine` 的 Qt 类（该类不存在——Qt 完全不支持原生 `co_await`；实际解决方案是第三方库 QCoro）。
+
+每个单元格都是可以修复的，但表格本身才是问题所在：40个断言涉及四个不断演进的框架，每个断言都能在几秒钟内被反驳，它们对读者决定Aria是否合适并没有决定性作用。那里的错误声明所消耗的信任，比一个bug更多——一个bug是技艺上的失误，而对别人项目的错误声明则是态度上的失误。
+
+替换为一个“where Aria fits”部分，说明 Aria 唯一做的事情，然后列出其 **costs**（C++20 floor, 没有控件，模板层需要重新编译，适配器由你负责，年轻生态），并加上一个明确的“不适用”段落，指向 Flutter 和 Qt Quick，适用于那些希望 UI 能跟上的用户。其他框架仅在它们是正确答案时被提及。
+
+本次还完成了以下改动：
+
+* `Tests 75+` 和 `Build` 标志是陈旧的手动维护数字 → 已替换为实时 CI 工作流徽标。
+* 中文的 README 仍然克隆了 `dqsjqian/aria.git` 并执行了 `cd aria`；提交 d270d06 仅修复了英文版。
+* `README.html` / `README.en.html` 以及 `scripts/open-readme.sh` 被删除。它们是 Markdown 文档的手动维护镜像，每次文档变更都需要进行两次修改，且两个副本均存在上述错误。GitHub 原生支持 Markdown 渲染。
+* `scripts/README.md` 缺少 `tidy-gate.sh` 和 `pick-ios-simulator.py`；`docs/reference/api-style.md` S-41 携带了一个多余的内部注释。
+
+### 2026-09-01 — clang-tidy gate 现在已强制执行
+
+门在审计模式下运行：由于磁盘上没有基线文件，它打印了 2289 个发现并以 0 退出。`scripts/clang-tidy-baseline.txt` 现在从 CI 艺术制品中获取，因此门在新债务上失败。
+
+发现两个危险情况正在关闭此对象时。
+
+* CI 安装了 `brew install llvm`，即最新版本。它现已升级至 23.x，但在使用 23.1.0 运行相同代码树时，报告了 **59 个新条目** —— 如 `readability-trailing-comma`、`cppcoreguidelines-explicit-constructor` 等，这些规则在 22.x 中并不存在。这并非新增债务，而是新的规则集，会在无关提交上触发误报。LLVM 主版本现已固定为 `llvm@22`，与基线保持一致。
+* 由于仍可能存在偏差（如故意提升或局部运行），基线记录生成它的版本，当主版本不同时，门会大声警告，而不是无解释地输出大量NEW条目。基线注释行在比较时会被跳过。
+
+验证通过：自比较无问题；注入的NEW和GREW案例均被检测到；在本地23.1.0版本下，网关在版本警告下退出1；CI 22.1.8的发现与提交的基线对比无异常。
+
+### 2026-08-31 — 验证错误模型的目标
+
+`docs/reference/error-model.md` §7 是树中最后一个仍以 **"P0-ε target mapping (TODO)"** 为标题的章节。它命名了四个模糊器；`ls modules/core/fuzz/` 确认它们当时并不存在。现在这四个模糊器均已存在。
+
+* **`fuzz_async_command_cancellation_no_error`** (E-20 条款 2) — 不变量是 *负面* 的，那种不会导致任何失败却逐渐腐烂的类型：当取消操作开始影响 `last_error` 时，UI 会在每次导航时增加一个虚假的红色横幅。条款 1 和 2 也组合成比单独任何一个更强的约束 —— 因为条款 1 在 `execute()` 入口时清除错误界面，一个被取消的调用必须让其保持 **干净**，而不是仍然显示之前的失败。一个只实现“取消时不写入”的实现可以通过简单的测试，却会失败这个测试。随机 `succeed / fail / timeout / cancel` 走向一个长期存在的命令，加上直接固定的 `fail -> cancel` 顺序。
+
+* **`fuzz_error_property_equality_gate`** (E-11 / L-21) — 一个重试循环产生十个相同的失败必须只通知一次，而不是十次，即使每个失败都有一个全新的 `exception_ptr`。参考模型明确列出了 E-11 的字段列表 **而不** 调用 `operator==(Error, Error)`：使用库自身的运算符会使断言成为一个同义反复，因为修改运算符将同时修改模型。通过变异验证 — 比较 `inner` 内部 `operator==` 的情况现在被检测到，而在最初草案中则被静默接受。
+
+* **`fuzz_validator_field_path`** (E-22 条款 1) — `field_path` 是 *validator* 的不变量，它有四个产生位置（`rule` / `warning` / 以及两个 `end_pending` 的重载）。调用者形状的重载是故意不对称的：框架会填充一个 **空** 的 `field_path`，但不能覆盖调用者已设置的值。一行“总是赋值”只会破坏其中一半，而这正是该模糊测试所捕捉的情况。
+
+* **`fuzz_error_from_exception_table`** (E-13 / E-12) — 映射是一个有序的 `catch` 链，`expects_inner` 跟随每个分支调用的 *factory* 而非异常的丰富性：`Error::user_error` 没有 `inner` 参数，因此两个 `UserError` 分支会丢弃 `exception_ptr`，而 `catch (...)` 会转发它 —— 一个裸露的 `throw 42` 最终 **会** 带有一个 inner 指针。这种反直觉的行为使得“整理”它可能会静默地改变可观测行为。
+
+每个模糊测试用例均通过故意破坏实现并确认实际失败来进行反向验证：交换 `out_of_range` 映射、覆盖调用者的 `field_path`、将取消状态泄露至错误接口，以及将 `inner` 添加至 `operator==` 中，现在都会导致失败。
+
+`error-model.md` §7 现在为 **"Verification targets"**，文档说明了每个契约中不显而易见的部分（条款 1 + 2 的组合、等值模型中的同义反复陷阱、回填不对称性、工厂驱动的 `inner` 保留），以便下一位读者无需从断言中重新发现这些内容。
+
+
+
+`docs/reference/diagnostics.md` §7 原标题为 **"P0-ε target mapping (TODO)"**，列出了四个验证目标，但其中 none 存在。trace-sink 机制 —— 安装/清除竞态、异常吞咽、作用域嵌套以及零开销快速路径 —— 均无模糊器和基准测试，而 `lifecycle.md` 中的七个 `L-N` 模糊器均存在。该缺口在 race-trace 工作完成后更为关键，因为仲裁事件从定时器线程和工作线程发布。
+
+目前这四个都已存在并且在普通套件中运行：
+
+* **`fuzz_trace_sink_install_race`** (D-21) — 发布线程与安装线程之间的竞态。每个接收器拥有一个堆守护锁，在销毁时翻转，因此在自身销毁后被调用的接收器会统计为失败，而不是仅被 ASan 检测到的读取已释放内存。该竞态要求在快照加载与调用之间发生交换，而单线程测试无法产生这种情况。
+
+* **`fuzz_trace_sink_throw_swallow`** (D-22) — 在包括一种**不**继承自 `std::exception`（契约是 `catch (...)`）的类型在内的轮换计划中抛出异常，适用于所有四个发布重载方法，并验证槽位能够存活：逃脱的异常不应作为副作用而清空接收器。
+
+* **`fuzz_trace_sink_scoped_nesting`** (D-23) — 随机深度的作用域栈，其中在栈中间注入一个裸的 `install_trace_sink`，在每次展开步骤时断言当前暴露的接收器。
+
+* **`aria_bench_trace_sink`** (D-24) — 一种比较而非绝对数值：受控无接收器路径必须位于纯 `has_trace_sink()` 噪声范围内，而未受控路径必须明显高于它，否则 AD2 受控约定将毫无价值。在空闲 M 系列宿主上测量：受控路径 p99 为 7.9ns，快速路径 8.5ns，未受控路径 10.2ns，安装接收器 37.8ns — 快速路径比纯受控路径高出 0.6ns，这即是 D-24 声称的量化值。
+
+`aria_fuzz` 现在包含 17 个案例 / 约 2.0M 断言。四个新的基准行已在 `benchmark/thresholds.json`（包括通用块和 `macos-arm64` 块）以及 `scripts/check-bench.sh` 中注册，该脚本自身的注释要求如此；`check-bench.sh` 报告所有 12/12 指标均在预算范围内。
+
+编写 D-23 修正了一个错误的假设，而非发现框架的 bug：直观模型（“一个裸安装在它发生的位置以下每一层都可见”）仅在 `bare_at + 1 == depth - 1` 时成立。通过一个临时探针验证了实现；现在模糊器会按层级计算预期值，并在旁边记录推理过程。
+
+在 `asan` 模式下运行扩展测试套件时，暴露出 `fuzz_async_command_dtor` 中一个**先前存在的未定义行为**，与新工作无关：命令使用 `static_cast<int>(rng.u32())` 覆盖了完整的 32 位范围，而动作体中的 `x * 2` 在大负数时溢出。UBSan 中止了整个模糊二进制文件的运行——因此 `asan` 模式从未获得过干净的模糊运行。该参数与该模糊器竞态（析构函数 vs `execute`）无关，因此现在被限制在范围内。
+
+### 2026-08-31 — UIKit table-source 测试，以及路线图修正
+
+`UIKitTableSource` 是四个列表/表格桥接器中唯一完全没有测试的，Qt6 有 `test_list_model.cpp`，AppKit 有 `test_appkit_table_source.mm`，JNI 现在有 `test_jni_list_source.cpp`，因此其行计算和派生列表支持完全依赖于代码审查。
+
+* **`test_uikit_table_source.mm`**: 六个测试用例涵盖所有 `ListChange` 变体，`shared_ptr` 身份在移动后的保持，越界 `at()`，`FilteredList`，`MappedList<Source, Target>` 身份，以及销毁时从表格和源分离。作为独立二进制文件注册，与 `test_uikit_conformance` 分开，因此表格回归测试在 CI 中自行命名，而非隐藏在 "conformance" 中。
+
+* **CI**: 现在 `uikit` 任务在一个已启动的设备上同时构建并运行两个模拟器目标。
+
+在实际 iOS 模拟器中验证（6/6 个案例，43 个断言），并非仅编译；破坏 `apply_move_` 的插入索引导致其中三个失败。未更改任何框架代码——这是已发布行为的覆盖率。
+
+此关闭的路线图项 *Derived collections → UI adapter wiring* 被发现**早已实现**：所有四个适配器均通过 `requires ::aria::ListSourceOf<L, T>` 接收其源，因此包括 `DistinctList` / `PagedList` / `GroupedList` 在内的所有派生列表均已无需手动同步层直接绑定。该条目描述的工作已不存在。现已在 `Landed` 中记录此情况，并且 `docs/ROADMAP.md` 的维护规则新增了“在处理条目前检查代码”的条款，因为过时的路线图声明可能导致重新实现已发布的 API。
+
+### 2026-08-31 — JNI 列表数据源（RecyclerView）
+
+Qt6、UIKit 和 AppKit 各自提供了列表/表格数据源；JNI 没有提供，因此文档中描述的 Android 解决方法是在 C++ 侧用 `"\n"` 连接列表项，然后在 Kotlin 侧拆分回来——这会丢失项身份、逐行差异检测和选择功能。
+
+* **`JniListSource<T>`** (`aria/adapters/jni/JniListSource.hpp`) 接受任何 `aria::ListSourceOf<L, T>` —— 其他三个适配器所消费的相同概念 —— 并将 `ListChange<T>` 映射到 RecyclerView 的术语：`notifyItemInserted` / `notifyItemRemoved` / `notifyItemChanged` / `notifyItemMoved` / `notifyDataSetChanged`。行保持为 `std::shared_ptr<T>`，因此身份在转换过程中得以保留。
+
+* **`JniRecyclerNotifier`** (`aria/adapters/jni/JniRecyclerNotifier.hpp`) 是 JNI 部分：它持有一个全局引用到托管的 `RecyclerView.Adapter`，在初始化时解析一次 `notifyItem*` 方法 ID（避免在每次通知时进行 JNI 反射查找），并暴露 `sink()`。`valid()` 在查找失败时报告错误，而不是静默丢弃更新。
+
+两者分开是有意为之。RecyclerView.Adapter 位于托管侧，无法像 Qt / UIKit / AppKit 那样作为 widget 指针持有，因此通知目标是一个 `NotifySink` 可调用对象 —— 这也意味着 **`JniListSource` 没有 `<jni.h>` 依赖，其差异计算在普通的宿主测试套件中运行**。新的 `jni_list_source` ctest 目标（注册在 `modules/core/tests/` 下，而非 ANDROID-gated 的适配器测试中）涵盖了所有六种变更类型、衍生列表、身份保持、越界访问以及销毁时分离。此前整个 JNI 适配器从宿主构建中完全不可达，因此在该位置添加的列表桥接器将无法执行任何断言。
+
+作用域与其他三个适配器一致：没有新的集合模型，没有 Compose 特定的 API，也没有线程 marshalling — Aria 没有 looper 抽象，因此一个在非主线程发出的生产者需要将 `sink()` 包裹在 `Handler` post 中。文档位于 `docs/guide/adapters/jni.md`，包括 `notifyItemMoved` 接收原始 `(from, to)` 对的契约，不进行 Qt 风格的 `+1` 调整（由测试固定 —— 这是经典的端口错误）。
+
+### 2026-08-31 — 异步跟踪的竞态感知功能
+
+`with_timeout`, `when_any` 和 `when_all` 已经内部仲裁了竞态，但未公开任何信息：只有 `AsyncCommand` 和 `AsyncResource` 达到了 `TraceSink`，因此“哪些参与者获胜，其他为何停止”对工具而言是不可见的，尽管这些工具已经能够看到每一个响应式刷新和绑定分发。
+
+* **六个仲裁事件**，在 `docs/reference/diagnostics.md` 中指定为 **D-31.1**：`race_start` / `race_won` / `race_timeout` / `race_loser_cancel` / `race_parent_cancel` / `race_end`，归类于现有的 `TraceCategory::Async`。不新增类别，也不新增负载字段 —— `trace::Async` 的 `source` 命名组合器（`with_timeout` / `when_any` / `when_any_cancellable` / `when_all`），`generation` 携带每操作的编号（参与者数量、胜者索引或已通知的失败者）。
+
+* **每场比赛中，只有 `race_won` / `race_timeout` / `race_parent_cancel` 中的一个发生** — 它们是同一个 CAS 的三个互斥结果，由已经取得的分支内部发布。一个输掉比赛且较晚完成的参与者不会发布任何内容，因此事件计数不会随参与者数量增加而增长。
+
+* **`race_loser_cancel`** 是每个竞态产生一个事件，而非每个失败者，其中失败者的数量通过 `generation` 指示。一个 N 方竞态保持 O(1) 个事件。
+
+* `race_timeout` 携带 `Error::timeout(...)`，`race_parent_cancel` 携带 `Error::cancellation(...)`，与 D-12 保持一致。
+
+新内部头文件 `aria/async/detail/race_trace.hpp` 包含发布辅助函数和操作 / 源拼写，因此 `has_trace_sink()` 网关（AD2）仅存在一次而非每个仲裁点，拼写错误的操作将导致编译错误而非无匹配过滤器的事件。
+
+无sink时零成本：每次发布都会通过与其余诊断协议相同的单加载和分支门控，如`test_async_diagnostics.cpp`中的无sink情况所验证。无公共API变更，仲裁本身的行为也无变化——129个现有的异步测试保持原样通过。
+
+### 2026-08-31 — 确定性 `Container` 销毁
+
+修复了一个真实的、与时间相关的缺陷，而非增加表面积：`runtime::Container` 将单例存储在 `unordered_map` 中并通过 `clear()` 释放，因此销毁顺序是 **未指定** 的。一个服务若持有另一个服务的引用，可能会观察到已销毁的依赖项，而是否发生则取决于哈希顺序——这种最难复现的 bug。
+
+* **销毁现在按反向注册顺序**进行，`clear()` 和 `~Container()` 均适用。先注册提供者再注册消费者，容器不会将已销毁的依赖项传递给析构函数。单例和工厂共享同一顺序（此前为两个独立清除表），重新注册类型时会替换实例，但**保持其原始位置**——值改变，依赖顺序不变。
+
+* **`~Container()`** 不再依赖默认成员清除。它运行与 `clear()` 相同的有序路径；此前即使未调用 `clear()`，析构函数也会继承 `unordered_map` 的顺序。
+
+* **每个值在内部互斥锁释放后被销毁**，因此服务析构函数可以回调到容器（`resolve` / `has` / `register_*`）而不会发生自我死锁 —— 这是 A11 危险，下一层。尚未到达的条目仍可解析，因此消费者析构函数仍可以访问它之前注册的提供者。
+
+无API变更：无新类型、无新方法、无签名变更。契约为**L-40**在`docs/reference/lifecycle.md`，`test_container.cpp`通过五个案例绑定， revert到前序顺序的四个案例失败，*死锁*了重入析构器的案例。
+
+超出作用域，故意不实现：完整的依赖图顺序销毁，这需要在构造时记录解析图。参见 `docs/ROADMAP.md` → *已评估并拒绝*。
+
+### 2026-08-21 — 可绑定的派生值，适配器拥有视图，适配器基类
+
+首轮审阅2026-08字段审查分类（参见`docs/ROADMAP.md` → *Landed*）。均为新增内容；无现有API行为变更。
+
+* **`Computed<T>` 可绑定。** 新概念在 `aria/concepts.hpp` 中引入 —— `ReadOnlyReactive`、`ReadOnlyReactiveOf<T>`、`ReadOnlyReactiveOptional` —— 描述 "可读 + 可观察"，`Property<T>` 和 `Computed<T>` 都满足这一特性。每个单向绑定器现在都接受它们：`bind_*_oneway`（文本 / 布尔 / 整数 / int64 / uint64 / 浮点 / 双精度），`bind_visible`，`bind_enabled`，`bind_text_projected`，`bind_optional_text`，`bind_text_converted_oneway`。派生的显示值不再需要一个镜像 `Property` 加上手动编写的 `on_changed`。
+
+  所发布的 `Property<T>&` 重载版本被保留于新约束模板旁边，因此导出符号保持其 ABI，`Property` 参数仍会选择非模板重载。**双向绑定器仍仅限于 `Property`** —— 计算值没有写回路径，因此 `bind_text(computed, view)` 仍为编译错误，在 `test_binding_readonly_source.cpp` 中静态断言。
+
+* **`BindingEngine::adopt(IView&, Subscription)`** 将任意订阅传递给视图的每个视图桶，视图销毁或引擎销毁时释放。这是对类型化的 `bind_*` 接口未涵盖情况的逃生口，并消除了“全局订阅向量永不释放”的变通方法。
+
+* **适配器拥有句柄 → `IView` 映射。** `QtAdapter::view_for(QObject*)`、`AppKitAdapter::view_for(NSView*)` 和 `UIKitAdapter::view_for(UIView*)` 缓存每个原生句柄的一个包装器，因此重复调用共享一个单一的订阅桶。Qt 在 `QObject::destroyed` 时驱逐；基于 ARC 的适配器保留其句柄，并为提前丢弃控制的主机添加 `release_view(handle)`。所有三个适配器都在适配器互斥锁之外销毁缓存的视图，因为视图拆解会重新进入适配器自身的桥接清理。
+
+* **`ViewAdapterBase`** (`aria/binding/view_adapter_base.hpp`) — 可选继承基类，将所有 25 个 `IViewAdapter` 操作默认到符合 L-39 但未受支持的路径（通过 `runtime::Logger` 在稳定 `<platform>_adapter` 分类下发出警告，然后返回安全默认值）。新适配器仅需重写 `platform_name()` 以及其工具包支持的操作。`report_unsupported` 是 `virtual` 的。`IViewAdapter` 本身保持不变。
+
+* **`DispatcherExecutor` / `DispatcherScheduler`** (`aria/runtime/dispatcher_executor.hpp`) 桥接 `IDispatcher` 到 `IExecutor` / `IDelayedScheduler`。此前这些接口仅存在于 Qt 示例中，因此每个宿主都需要复制它们。
+
+* **可诊断的执行器注入。** 三个 `AsyncCommand` 执行器错误现在命名的是补救措施，而不仅仅是违规行为，并且启动顺序约束是契约 **L-5b** 在 `docs/reference/lifecycle.md`：平台执行器和定时器必须在任何 `AsyncCommand` 所属的视图模型被构造之前安装。
+
+* **Docs.** `docs/guide/binding.md` 的快速参考现在是完整的（此前遗漏了 `bind_*_oneway` 数值、`bind_text_converted*`、`bind_view_lifetime` 和 `adopt`，且从未提及 `Computed`）。食谱 8 从 `ViewAdapterBase` 开始，并说明一致性测试套件包含在公共头文件中。
+
+* **一个旗舰应用替代两个演示套件。** 用户面对的集成场景现在仅存在于 [AriaTools](https://github.com/dqsjqian/AriaTools)。Aria 中的 `examples/` 目录已被移除，其契约值已迁移至模块测试和 `tests/acceptance/`：TodoMVC 派生集合工作流为核心测试，跨 DSO 的 `IProperty` 仍作为真实共享库的接口，UIKit 合规性作为独立的模拟器目标运行，而非嵌套在示例应用中。
+
+* **UIKit 遵从性暴露出两个隐藏的集成缺陷。** CMake 目标现在显式链接 CoreGraphics，其双值回调正确读取 `UISlider` 和 `UIStepper` 发送者，而非无条件地将每个 `UIControl` 视为滑块。
+
+* **JNI 管理事件入流。** `JniAdapter::notify_*` 完成 Java/Kotlin → C++ 半双向绑定。Android 监听器保留原生监听器所有权，并通过与 `BindingEngine` 相同的 `JniView` 包装器转发文本/布尔/数值/点击事件；未绑定的通道为安全无操作。桥接在发出前捕获共享所有权，因此视图销毁不会使正在进行的回调失效。
+
+### 2026-06-09 — 支持子模块的构建 + HTTP 逃生出口
+
+Aria 现在可以通过 `add_subdirectory()` 从父 CMake 项目安全地消费，该父项目需满足以下条件：
+
+* 使用其自身的 `CMAKE_INSTALL_PREFIX`。
+* 构建（或查找）其自己的 OpenSSL。
+* 用户希望在 aria::http 的监听套接字上注册自定义 REST 路由。
+
+具体改动：
+
+* Aria 自己的 CMake 文件中所有对 `CMAKE_SOURCE_DIR` 的引用都被替换为 `PROJECT_SOURCE_DIR` (`CMakeLists.txt`, `cmake/BuildOpenSSL.cmake`, `cmake/PackageRelease.cmake`, `modules/adapters/http/CMakeLists.txt`)。当 Aria 是顶层项目时，这两个变量是相同的；当 Aria 是子模块时，前者错误地解析为父项目的根目录，从而破坏了 `third_party/{openssl,cpp-httplib,nlohmann_json}` 路径。
+* `cmake/BuildOpenSSL.cmake` 现在在父项目已定义 `openssl_external` 目标时提前返回，而非报重复目标错误。此提前返回是契约性的 —— 如果父项目提供了该目标，它必须同时暴露 `OPENSSL_INCLUDE_DIR` 加上 `OPENSSL_LIBRARIES`（或 `OPENSSL_SSL_LIBRARY`/`OPENSSL_CRYPTO_LIBRARY`），以便像 `find_package(OpenSSL)` 这样的消费者继续正常工作。未能做到这一点将导致一个带有帮助信息的硬配置错误。
+* `cmake/PackageRelease.cmake` 现在仅在 `PROJECT_IS_TOP_LEVEL` 为 true 时被包含。此前即使作为子模块，它也会 `set(CMAKE_INSTALL_PREFIX ... CACHE PATH "" FORCE)`，静默地劫持父项目的安装前缀。
+* `aria::http` 暴露了 `HttpAdapter::native_server() -> httplib::Server&`，这是一个强类型逃生口，允许消费者注册自己的 REST 路由 / 静态挂载 / 分块响应到同一个监听套接字上。cpp-httplib 的 include 现在仅通过 `BUILD_INTERFACE` 公开 —— 已安装的消费者在头文件中仍能看到前向声明的 `httplib::Server`，但无法访问实现部分，保持高级 API 作为标准接口。`native_server()` 的稳定性遵循 `cpp-httplib` 的。
+
+### 2026-06-08 — HTTP/REST/SSE 适配器
+
+一个新的平台适配器 —— `aria::adapters::http::HttpAdapter` —— 落地于 `modules/adapters/http/`。它是继 Qt6、AppKit 和 UIKit 之后的 **第四个生产级适配器**，允许一个 ViewModel 通过小型 JSON REST + Server-Sent-Events 协议驱动浏览器前端，且不脱离 `IViewAdapter` 的契约。
+
+* **HTTP via `cpp-httplib`** (Yuji Hirose, MIT, vendored single-header). 路由、分块 SSE 流、工作线程池 —— 所有功能均来自上游仓库。
+* **使用 `nlohmann::json` 处理 JSON**（Niels Lohmann，MIT，仓内单头文件）。经过模糊测试，正确处理 UTF-8，解析错误可精确定位到行和列。
+* **HTTPS 通过封装的 OpenSSL 3.5.x** (Apache-2.0)。通过 `cmake/BuildOpenSSL.cmake` 从源代码构建，因此部署不依赖于用户系统的 OpenSSL。支持 TLS 1.2 / 1.3，可选的 mTLS 通过客户端 CA 打包实现。可通过 `HttpAdapterConfig::tls_cert_file` / `tls_key_file` / `tls_ca_file` / `tls_min_version` 配置。使用 `-DARIA_HTTP_ENABLE_TLS=OFF` 可禁用以构建仅 HTTP 版本。
+* **Vanilla-JS SDK** — `modules/adapters/http/web-sdk/aria_client.js`，一个约 250 行的纯 ESM 模块，可在任何现代浏览器中运行，无需构建步骤。
+* **双向绑定** — 服务端 `Property<T>` 变化通过 SSE 推送；浏览器端更新则通过标准的 `on_text_changed` / `on_click` 等回调接收回来。
+* **`examples/4-web-mvvm`** — 一个工作中的双向演示示例，包含计数器、问候语和重置功能，演示了状态推送、点击事件、自定义命令和 HTTPS 的使用。
+* **RFC** — `docs/rfc/0001-http-adapter.md` 文档描述了协议设计、线程模型、安全默认值和决策日志。
+
+WebSocket 支持有意不在作用域内：SSE 协议覆盖了超过 95% 的 "ViewModel 状态推送" 使用场景，且适配器的抽象有意设计为封闭集合，使下游消费者无需在传输方式间做出选择。
+
+### 最新框架级加固（P1 能力完成阶段）
+
+此遍历将五个 P1 轨道转换为编号的、契约绑定的原始元素，使其加入框架的承诺表面。每个元素均通过 ID 从权威文档中引用，以便失败断言可追溯至其权威描述。
+
+* **P1-A `Loadable<T>` 标准可加载视图模型** — 一种五态联合类型（`Idle / Loading / Refreshing / Success / Error`），与 SwiftUI `Task.Result` / Compose `LoadState` 功能相当。位于 `aria/loadable.hpp`（LO-1..LO-6），通过一个派生的 `Property<Loadable<T>>` 与 `AsyncResource` 连接，该属性在每个状态变更点同步写入。由 15 个 LO-N 测试用例及四个 `AsyncResource <-> Loadable` 互转用例（成功 / 错误+SWR / 清除 -> Idle / 刷新 -> Refreshing）固定。
+
+* **P1-B `AsyncValidator<T>` 一等异步验证** — V-1 最新值胜出，V-2 挂起语义，V-3 取消不会作为错误出现，V-4 `ValidationKey + rule_id`，V-5 相同值去重，V-6 生命周期取消在分离时触发。位于 `aria/async/async_validator.hpp`。快速修复：`CancellationSource` 析构器现在在移动后实例上是安全的（之前在 `state.cancel = CancellationSource{}` 模式中会触发 SIGSEGV）。由 `test_async_validator.cpp` 固定（4 个 InlineExecutor V-N 情况，加上 4 个 `MainThreadExecutor + ThreadPoolExecutor` 交错情况，测试了过期丢弃、取消不作为错误、销毁取消进行中的操作以及验证器在规则完成前销毁的情况）。
+
+* **P1-C 派生集合完成** — 三个新集合，具有严格的、按源顺序的增量契约：`DistinctList<T, Key>`（PD-1..PD-5，按槽标识符顺序可见的向量）
+  + 每个键对应的重复袋，最坏情况下每个派生事件的复杂度为 O(N_visible)，尾部推送的摊还复杂度为 O(1)，`PagedList<T>` (PG-1..PG-5，源更新和重窗口的复杂度为 O(page_size))，`GroupedList<T, Key>` (PGR-1..PGR-6，每个组内部为 `ObservableList<T>`，外部槽位锚定到种子项的源位置)。这三种结构在单个源突变时从不静默回退到 `Reset`。PD-2 / PGR-4 明确覆盖中间插入情况：新键/组插入到两个现有源位置之间时，会定位到对应的派生/外部槽位，而不是追加到末尾。由 30 个 PD/PG/PGR 案例（其中 4 个专门针对中间插入/前置插入/冻结位置回归）所固定。`aria_bench_derived_list` 表中 n=10⁵ 的测试行显示：DistinctList 的 push_back 操作在尾部插入新键耗时约 3.2 µs，PagedList 在窗口外的 push_back 操作约 400 ns，PagedList 的 page_index 跳转约 7.5 µs，GroupedList 向现有组中 push_back 约 900 ns。
+
+* **P1-D 性能基准和复杂度契约** — `docs/performance.md` (PERF-1..PERF-5) 为每个公开的响应式 / 列表 / 验证器 / 异步 / 诊断 / 可加载 / 绑定 / ABI 操作设定了 HONEST 复杂度上限。PERF-2 硬性规则：衍生集合绝不会在单一源突变时静默发出 `Reset`；每个衍生事件的最坏情况复杂度为 O(N_visible)（与 `FilteredList` / `SortedList` 一致）。基准快照以 n=10⁵ 为锚点，是 PERF-5 退化阈值，而非复杂度声明。反模式表涵盖了常见的性能陷阱（如在热路径中使用 `source.snapshot()`、缺少 `has_trace_sink()` 检查、在 `Computed` 中进行突变等）。
+
+* **P1-E 导航协议升级**：`binding/navigation.hpp` 支持 N-1，逐条选择 `Presentation::Push` 或 `Presentation::Modal`，并可调用 `dismiss_modal()`；N-2，通过返回 `std::shared_future< std::optional<R>>` 的 `push_for_result<R>(...)` 和 `dismiss_with<R>(value)` 传递带类型的结果；N-3，每个条目有自己的 `CancellationSource`，通过 `top_token()` 获取令牌，离开时取消尚未完成的工作；N-4，通过 `register_route("users/{id}", factory)` 和 `route("users/42", opts)` 实现深链接路由，选项为 `RouteOptions{clear_stack, presentation}`。原有 `push / pop / replace / clear / pop_to_root` 接口完全向后兼容。7 个 N-N 用例覆盖模态与压栈的区别、dismiss_with 类型不匹配时的回退、导航器销毁时将待定结果置为 nullopt，以及深链接的 clear_stack 和 Modal 选项。
+
+### 最新框架级加固（P0 hard-bedrock 通过）
+
+此次遍历将每个“happy path API”转换为带有契约编号的编号不变量。每个项均通过ID从权威文档中引用，因此失败的断言可追溯至其权威描述。
+
+* **P0-α.1 验证密钥 / 字段路径协议** — 每个验证器消息现在都通过 `ValidationKey { field_path, rule_id }` 进行键控，并流入 `aria::Error`（类型为 `Validation`）。`FormValidator` 跨字段规则使用空 `field_path` 和 `form_rule_<N>` 默认值。
+* **P0-α.2 统一 `aria::Error` / `ErrorKind` 分类体系** — 八种错误类型枚举（`UserError / Validation / AsyncFailure / Cancellation / Timeout / BindingFailure / GraphCycle / InvariantViolation`），可复制的值类型，与 `Property<std::optional<Error>>` 兼容，提供 `from_exception()` 映射及各子系统工厂。Validator、AsyncCommand（`last_error` + 方便的 `last_error_message`）和 AsyncResource（`error` + `error_message`）均收敛至该体系；协议已固定在 `docs/error-model.md`（E-N 编号）并由 `test_error_model.cpp` 验证。
+* **P0-α.3 列出差异合约 + 框架符合性** — `docs/list-diff-contract.md` (LD-N IDs) 主席规则 `Insert / Remove / Replace / Move / Reset / ItemChanged` 语义；新增 `test_list_conformance.cpp` 每个事件都针对 `ObservableList::snapshot()` 进行镜像，因此任何适配器都有一个可立即使用的引用进行消费。
+* **P0-β 生命周期不变量** — `docs/lifecycle.md` 收集了框架已承诺的所有不变量（`L-N` ID 跨图线程亲缘性、订阅、计算动态依赖、在发出期间取消订阅、视图销毁时释放、异步取消/析构）。由 `test_lifecycle_invariants.cpp` 验证，并通过新的模糊测试套件进行压力验证。
+* **P0-γ 统一诊断** — `aria::TraceEvent` + `aria::TraceSink` (`install_trace_sink()` / `clear_trace_sink()` / RAII `ScopedTraceSink`). 六个子系统现在在同一通道上发出事件：反应图 (`graph.flush.*`), 异步命令 (`async_command.*`), 异步资源 (`async_resource.*`), 验证器 (`validation.*`), 绑定引擎 (`binding.*`), 可观察列表 / 派生集合 (`list.*`). 固定在 `docs/diagnostics.md` (D-N 编号); 通过 `test_diagnostics.cpp` 验证。
+* **P0-δ API 风格审计** — `docs/api-style.md` (S-N 编号) 收集了命名空间、命名、错误、生命周期和异步入口风格的契约；概念约束 + `static_assert` 消息在调用点提供第一个 IDE 诊断，而非 30 层 SFINAE。
+* **P0-ε 可靠性 / 模糊套件** — 七个框架级模糊器锤炼生命周期不变量。默认适度运行（50k 次迭代 / 模糊器）约需 1.5 秒；夜间运行通过 `ARIA_FUZZ_ITERS=1000000` 覆盖以达到 lifecycle.md 中的头部数字。覆盖范围：`fuzz_signal_unsubscribe_during_emit`（L-13）、`fuzz_computed_dynamic_dep`（L-17）、`fuzz_reactive_reentrant_set`（L-20）、`fuzz_binding_view_destroy_race`（L-32）、`fuzz_observable_list_mutation_storm`（L-31）、`fuzz_cancellation_race`（L-36）、`fuzz_async_command_dtor`（L-37）。可通过 `ARIA_FUZZ_SEED=...` 复现。
+
+上述所有 P0 项均为 **绿色**：9/9 个 ctest 套件通过，包括新增的 `fuzz_tests`（默认设置下 ≥ 860k 断言）。
+
+### 核心（响应式层）
+
+* `Property<T>` / `Computed<T>` / 依赖 `Graph` 支持拓扑刷新、循环检测和重入安全的通知。
+* `IProperty` 类型擦除视图（通过 `Property<T>` 实现，包含 `get_any` / `set_any` / `subscribe_any` / `type` 方法），支持跨翻译单元插件场景，相比模板直接调用带来约 5–7 ns 的 vcall 开销。
+* `ObservableList<T>` 支持范围操作（`insert_range` / `remove_range` / `move`），包含 `ListChangeKind::{Insert,Remove,Replace,ItemChanged,Move,Reset}` 类型的变更通知，并提供 O(1) 复杂度的 `index_of` 方法。
+* 衍生集合 — `FilteredList<T>` / `SortedList<T>` / `MappedList<Source,Target>` — 带有严格的增量契约（谓词 / 比较器 / 映射器变化从不退化为完整的 `Reset`；`ItemChanged` 跨越排序边界会触发 `Move`）。
+* `GraphInspector` — flush-trace 回调（enqueue / skip / execute / duration_us），完整循环路径（`A -> B -> C -> A`），调试时检测 `Computed` 写入 `Property`，自动命名节点。
+
+### 异步层与协程
+
+* `IExecutor` 接口带有安全能力 + `executor_traits` / 概念；`InlineExecutor`，`ThreadPoolExecutor`，`MainThreadExecutor`（生产级：所属线程亲和性，递归排空，条件变量阻塞，`run_one`）。
 * `co_await schedule_on(executor)`, `co_await schedule_after(...)`.
-* `with_timeout(task, deadline, OnTimeout::{Cancel,Fail})` — `Cancel`
-  cooperatively unwinds via `CancellationToken`; `Fail` fail-fast
-  resumes the parent and lets the inner run detached. Built on
-  `detail::RaceSlot<R>` which uses a two-phase `try_claim → write
-  result → publish → notify` protocol verified under TSan stress
-  (70 011 publish paths, zero races).
-* `when_all` / `when_any` / `when_any_cancellable` — race-aware,
-  `await_suspend` race-window audited, losers either cooperatively
-  cancel or detach safely.
-* `AsyncCommand<R>` (and `AsyncCommand<void>`) — composition over
-  inheritance, RAII `Invocation`, `latest_only` / `drop_if_running`
-  policies, chainable `with_timeout(...)` / `with_retry(...)`,
-  compile-time + run-time guards against the broken
-  "InlineExecutor as graph + non-Inline worker" combination.
-* `retry` / `retry_if` / `retry_with_backoff` (fixed / exponential).
+* `with_timeout(task, deadline, OnTimeout::{Cancel,Fail})` — `Cancel` 协作地通过 `CancellationToken` 撤销；`Fail` 快速失败并让父任务继续执行，同时让内部任务脱离执行。基于 `detail::RaceSlot<R>`，该机制使用经过 TSan 压力测试验证的两阶段 `try_claim → write result → publish → notify` 协议（70 011 个 publish 路径，无竞态）。
+* `when_all` / `when_any` / `when_any_cancellable` — 竞态感知，`await_suspend` 竞态窗口经过审计，失败者要么协作取消，要么安全分离。
+* `AsyncCommand<R>`（以及 `AsyncCommand<void>`）——通过组合实现继承，使用 RAII 管理 `Invocation`，支持 `latest_only` / `drop_if_running` 策略，可链式调用 `with_timeout(...)` / `with_retry(...)`，编译时和运行时防护防止 "InlineExecutor 作为依赖图 + 非 Inline 工作线程" 的错误组合。
+* `retry` / `retry_if` / `retry_with_backoff` (固定 / 指数).
 
-### Binding
+### 绑定
 
-* `BindingEngine` with `ui_dispatcher` + `DispatchPolicy::{Direct,
-  AlwaysPost, SmartMarshal}` for VM→View marshalling.
-* `bind_text_oneway`, `bind_text_twoway`, `bind_command`,
-  `bind_visibility`, `bind_enabled`, `bind_list`, …
-* `IViewAdapter` numeric surface (int / int64 / uint64 / double /
-  string) with overflow-saturating helper + `Logger::warn` on lossy
-  conversion.
-* `FormValidator` — aggregate validity / dirty / pending,
-  cross-field rules, submit gate as a `Command<>` predicate;
-  driven from a real Signup form in `examples/1-qt-showcase`
-  (email / password / confirm-password / agree-to-terms /
-  cross-field rule + submit gate).
+* `BindingEngine` 使用 `ui_dispatcher` 和 `DispatchPolicy::{Direct, AlwaysPost, SmartMarshal}` 实现 VM→View 的绑定转换。
+* `bind_text_oneway`, `bind_text_twoway`, `bind_command`, `bind_visibility`, `bind_enabled`, `bind_list`, …
+* `IViewAdapter` 数值表面（int / int64 / uint64 / double / string）带有溢出饱和辅助函数，并在损失转换时通过 `Logger::warn` 发出警告。
+* `FormValidator` — 聚合有效性 / 污点 / 待处理状态，跨字段规则，提交门作为 `Command<>` 的谓词；由 `examples/1-qt-showcase` 中的真实 Signup 表单驱动（邮箱 / 密码 / 确认密码 / 同意条款 / 跨字段规则 + 提交门）。
 
-### Adapters
+### 适配器
 
-* `aria::adapters::qt6` — `QtAdapter`, `QtView`, `QtDispatcher`,
-  `ObservableListModel<T>` (full `QAbstractItemModel`), passes the
-  full adapter conformance battery offscreen, including the
-  optional numeric extras (`int64` / `uint64` via `QSpinBox`,
-  `float` via `QDoubleSpinBox`) so coverage matches AppKit /
-  UIKit one-for-one.
-* `aria::adapters::appkit` — production-grade macOS AppKit adapter,
-  pimpl + per-view-per-kind bridge cache, ARC + C++ subscription
-  lifetime strictly synced; ships `appkit_conformance` ctest target.
-* `aria::adapters::uikit` — production-grade iOS UIKit adapter,
-  same architecture as AppKit; in-app conformance runner passes
-  25/25 on iPhone 17 Pro Max.
-* Top-level CMake options `ARIA_BUILD_QT6 / APPKIT / UIKIT / JNI /
-  WASM`, all opt-in, default `OFF`. UIKit subdir has a second-layer
-  `iOS sysroot` gate that fails configure on a macOS host.
+* `aria::adapters::qt6` — `QtAdapter`, `QtView`, `QtDispatcher`, `ObservableListModel<T>`（完整的 `QAbstractItemModel`），实现了完整的适配器兼容性测试套件，包括可选的数值扩展（通过 `QSpinBox` 提供 `int64` / `uint64`，通过 `QDoubleSpinBox` 提供 `float`），确保覆盖率与 AppKit / UIKit 一一对应。
+* `aria::adapters::appkit` — 用于生产级 macOS AppKit 的适配器，采用 pimpl 模式和按视图类型缓存桥接，ARC 与 C++ 订阅生命周期严格同步；包含 `appkit_conformance` ctest 目标。
+* `aria::adapters::uikit` — 用于 iOS UIKit 的生产级适配器，架构与 AppKit 相同；应用内符合性运行器在 iPhone 17 Pro Max 上通过 25/25 测试。
+* 顶层 CMake 选项 `ARIA_BUILD_QT6 / APPKIT / UIKIT / JNI / WASM` 均为可选，默认为 `OFF`。UIKit 子目录包含一个第二层 `iOS sysroot` 禁用门，当在 macOS 主机上配置时会失败。
 
-### Examples
+### 示例
 
-* `examples/1-qt-showcase` — flagship Qt6 showcase covering chat,
-  search, cart, signup form, derived collections.
-* `examples/2-macos-appkit-mvvm` — standalone Xcode project, native
-  AppKit + Objective-C++, ViewModel wired through `BindingEngine`.
-* `examples/3-ios-oc-uikit-mvvm` — standalone Xcode project, native
-  UIKit + Objective-C++, ViewModel wired through `BindingEngine`,
-  in-app conformance runner.
-* `examples/inspector-demo` — hands-on tour of `GraphInspector`
-  flush-trace and cycle-path diagnostics.
+* `examples/1-qt-showcase` — 旗舰 Qt6 演示示例，涵盖聊天、搜索、购物车、注册表单、派生集合等功能。
+* `examples/2-macos-appkit-mvvm` — 独立 Xcode 项目，原生 AppKit + Objective-C++，ViewModel 通过 `BindingEngine` 进行绑定。
+* `examples/3-ios-oc-uikit-mvvm` — 独立 Xcode 项目，原生 UIKit + Objective-C++，通过 `BindingEngine` 绑定 ViewModel，应用内符合性运行器。
+* `examples/inspector-demo` — 一个 `GraphInspector` 的实践教程，展示 flush-trace 和循环路径诊断功能。
 
-### Build / CI / docs
+### 构建、持续集成和文档
 
-* CMake ≥ 3.20, C++20, hidden-by-default visibility,
-  `compile_commands.json` exported.
-* `aria::warnings` interface target; ASan / UBSan / TSan toggles.
-* Bundled doctest under `third_party/doctest/`, no network fetch.
-* `scripts/init-project.{sh,ps1}`, `scripts/build.{sh,ps1}`,
-  `examples/1-qt-showcase/scripts/run.{sh,ps1}` for one-shot bootstrap.
-* Nightly bench gate — every `bench_*` target reports `mean / p50 /
-  p95 / p99` per row; `benchmark/thresholds.json` pins per-metric
-  P99 ceilings (with a scale-aware ×1.5 / ×2 / ×3 head-room),
-  `scripts/check-bench.sh` parses the run, fails CI on any breach,
-  and `.github/workflows/nightly.yml` writes a green/red summary
-  table into `GITHUB_STEP_SUMMARY`.
-* **CI matrix completion (Sprint4-#4)** — three new gates land on
-  top of the existing macOS / Ubuntu / Windows-MSYS2 jobs:
-  * **Windows MSVC native** (`windows-msvc` in `ci.yml`) — Visual
-    Studio 17 2022 + Qt 6.7.2 binary install on `windows-2022`,
-    Release configure → build → ctest → install smoke. Mandatory
-    for the project's "ABI-stable on Windows" claim.
-  * **clang-tidy gate** (`clang-tidy` in `ci.yml`) — runs the
-    project's `.clang-tidy` checks across every `modules/*/include/
-    aria/**.hpp` with `--warnings-as-errors='*'` against
-    `compile_commands.json`. PR-blocking.
-  * **TSan nightly** (`tsan` in `nightly.yml`) — `ARIA_ENABLE_TSAN
-    =ON` Debug build runs the full ctest matrix nightly with
-    `TSAN_OPTIONS=halt_on_error=1`. Heavy enough to keep out of
-    per-PR CI; visible enough to catch new races.
-  Local mirrors: `scripts/init-project.{sh,ps1}` now seed five new
-  VSCode tasks — `aria: configure (ASan+UBSan)` / `aria: ctest
-  (ASan+UBSan)` / `aria: configure (TSan)` (mac/Linux only) /
-  `aria: ctest (TSan)` (mac/Linux only) / `aria: clang-tidy (all
-  headers)` — so a developer reproduces every CI gate from inside
-  the IDE without remembering the exact `cmake -DARIA_ENABLE_*`
-  invocations.
-* `docs/architecture.md` covers the layered design, ABI stability
-  policy and the coroutine race model. Doxygen build is opt-in.
+* CMake ≥ 3.20, C++20, 隐藏默认可见性, `compile_commands.json` 导出。
+* `aria::warnings` 接口目标；ASan / UBSan / TSan 切换。
+* 捆绑的 doctest 在 `third_party/doctest/` 下，无需网络获取。
+* `scripts/init-project.{sh,ps1}`, `scripts/build.{sh,ps1}`, `examples/1-qt-showcase/scripts/run.{sh,ps1}` 用于一次性初始化启动。
+* 夜间基准门限 — 每个 `bench_*` 目标按行报告 `mean / p50 / p95 / p99`；`benchmark/thresholds.json` 指定了每个指标的 P99 上限（带有尺度感知的 ×1.5 / ×2 / ×3 余量）；`scripts/check-bench.sh` 解析运行结果，任一指标超限都会导致 CI 失败。夜间工作流 `.github/workflows/nightly.yml` 将红绿标记的结果摘要表写入 `GITHUB_STEP_SUMMARY`。
+* **CI 矩阵完成（冲刺4-#4）** — 在现有的 macOS / Ubuntu / Windows-MSYS2 任务之上新增三个新门：
+  * **Windows MSVC native** (`windows-msvc` in `ci.yml`) — Visual Studio 17 2022 + Qt 6.7.2 二进制安装在 `windows-2022`，Release 配置 → 编译 → ctest → 安装 smoke。项目“Windows ABI 稳定性”声明的必要条件。
+  * **clang-tidy 检查**（`ci.yml` 中的 `clang-tidy`）：依据 `compile_commands.json`，对每个 `modules/*/include/ aria/**.hpp` 头文件应用项目的 `.clang-tidy` 规则，使用 `--warnings-as-errors='*'`。检查不通过就不能合入 PR。
+  * **TSan 夜间检查**（`nightly.yml` 中的 `tsan`）：每晚使用 `ARIA_ENABLE_TSAN =ON` 的 Debug 构建和 `TSAN_OPTIONS=halt_on_error=1` 运行完整的 ctest 矩阵。考虑开销，不在每个 PR 上执行。本地 `scripts/init-project.{sh,ps1}` 新增五项 VSCode 任务：`aria: configure (ASan+UBSan)`、`aria: ctest (ASan+UBSan)`、`aria: configure (TSan)` 和 `aria: ctest (TSan)`（这两项仅限 macOS/Linux），以及 `aria: clang-tidy (all headers)`。可在 IDE 中复现全部检查，无需记住各项 `cmake -DARIA_ENABLE_*` 参数。
+* `docs/architecture.md` 涵盖了分层设计、ABI 稳定性策略以及协程竞态模型。Doxygen 构建为可选功能。
 
 ---
 
-## Backlog pointer
+## 维护策略
 
-`CHANGELOG.md` is a snapshot of what is currently shipped. The working
-backlog and deliberately deferred items live in
-[`docs/ROADMAP.md`](docs/ROADMAP.md), which is the single source of
-truth for roadmap decisions.
+`CHANGELOG.md` 是当前已发布的功能快照。工作待办事项和有意延迟的项目存放在 [`docs/ROADMAP.md`](docs/ROADMAP.md) 中，它是路线图决策的单一真实来源。
 
-Keep this file focused on implemented capability. Do not duplicate the
-roadmap here; duplicated TODO lists drift and create fake work.
+请将此文件专注于已实现的功能。不要在此重复路线图；重复的待办事项列表会导致偏离并产生虚假工作。

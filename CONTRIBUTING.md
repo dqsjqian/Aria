@@ -1,140 +1,52 @@
-# Contributing to Aria
+# 参与 Aria 的维护
 
-Thanks for your interest in improving Aria. This guide covers how to set up,
-build, test, and submit changes.
+## 3.5 维护策略
 
-## Ground rules
+自 2026 年 12 月 16 日起，Aria 3.5 系列进入维护期。**业务是内核，交互是入口。** 维护工作优先解决正确性、安全、兼容性、打包、文档和经测量确认的性能问题。当前没有排期中的功能扩张计划。各版本的变化见[版本记录](CHANGELOG.md)。
 
-- **Maintenance first.** Follow the [3.5 maintenance policy](docs/ROADMAP.md).
-  Include a reproducer, the affected contract and a regression test. Preserve
-  existing SDK consumers. Keep application-specific features in applications.
-- **No new external runtime dependency** in the core/runtime/binding layers.
-  Adapter dependencies must be versioned and SHA256-pinned through
-  `cmake/ariaFetchPinned.cmake`.
-- **Every change passes `ctest --output-on-failure`** on at least one of the
-  supported toolchains before review.
+- 命令行和批处理只用 `aria::core` 就可以运行。框架不强制引入窗口、事件循环、数据库、网络栈或 AI 服务。
+- 生命周期由应用按需选用。`Feature`、`FeatureScope` 和 `FeatureProvider` 沿用 3.x 旧类型的身份和头文件入口，已编译库保持 ABI 2。停用功能不会释放贯穿对象生命周期的订阅。
+- 平台控件归适配器所有。浏览器宿主通过 [Mira](https://github.com/dqsjqian/Mira) 提供 HTTP/SSE。客户端网络请求、持久化和部署由应用负责。[AriaTutorial](https://github.com/dqsjqian/AriaTutorial) 提供完整教学工程，[AriaTools](https://github.com/dqsjqian/AriaTools) 展示跨端集成。
+- 本系列不另建 SwiftUI 框架、全局运行时、第二套生命周期体系或逐次出现的行身份层，不扩展二进制接口范围，也不默认记录每次写入的来源。列表仍按稳定句柄表示行，删除代表项时遵守 PD-3。重新讨论上述决定时，请给出可复现的限制和兼容性分析。
 
-## Prerequisites
+## 如何提交修复
 
-- CMake >= 3.20
-- A C++23 compiler: GCC >= 14, Clang >= 19 (AppleClang 21+), or
-  MSVC v143 (VS 2022)
-- *(optional)* Qt6 >= 6.4 for the Qt adapter
+1. 先提供最小复现和预期结果，注明受影响的[生命周期](docs/reference/lifecycle.md)、[错误](docs/reference/error-model.md)、[集合](docs/reference/list-diff-contract.md)或[诊断](docs/reference/diagnostics.md)契约。设计和依赖变更先开议题，说明备选方案、迁移成本、回滚方法和测试计划。破坏性变更须单独评估主版本，不能混入维护补丁。
+2. 在 `modules/*/tests/` 增加回归用例。用例名或注释引用相应编号，例如 `L-N`、`E-N`、`D-N`、`S-N` 或 `SE-N`。先验证旧实现确实失败，再验证修复后通过。
+3. 一个变更请求只解决一个问题，同步修改相应指南或契约。保留原有应用数据、头文件路径和接口身份。性能相关改动用[可复现的实测](docs/reference/performance.md)说明；如需调整 `benchmark/thresholds.json`，必须解释依据。用户试用与开发效率的目标不是实测结论。
+4. 给出编译器、环境、测试命令和结果，区分本机、模拟器、真机与交叉编译。至少在一种受支持的工具链上跑通 `ctest --output-on-failure`。发布前还应覆盖全新构建、增量构建、离线复用、独立工程消费 SDK、无界面命令、可选组件、相关平台适配器、跨库 ABI、内存与线程检测、文档和下游回归。
 
-## Build & test
+## 构建与测试
 
-C++23 is the default and minimum for every module and consumer. Exported
-CMake targets propagate this requirement to applications.
+使用 CMake 3.21 或更高版本及支持 C++23 的工具链，例如 GCC 14+、Clang 19+、AppleClang 21+ 或 MSVC v143 及以上。Qt 适配器需要 Qt 6.4+。准备 Python 3.14+，按[构建与依赖指南](docs/dependencies.md)安装锁定的工具。导出的 CMake 目标会向消费方传递 C++23 要求。
 
 ```bash
-cmake -B build/flavors/release -DCMAKE_BUILD_TYPE=Release
-cmake --build build/flavors/release -j
-ctest --test-dir build/flavors/release --output-on-failure
+python scripts/build.py --test
+python scripts/build.py --platform qt --test
+python scripts/build.py --config Debug --build-dir build/flavors/asan --cmake-arg=-DARIA_ENABLE_ASAN=ON --cmake-arg=-DARIA_ENABLE_UBSAN=ON --test
+python scripts/build.py --config Debug --build-dir build/flavors/tsan --cmake-arg=-DARIA_ENABLE_TSAN=ON --test
 ```
 
-**Use one tree per flavor.** `build/` is a *container* for build trees, not a
-build tree — never configure straight into it. Pick a flavor directory and
-toggle features with `-D` options on that one directory rather than
-spawning a parallel sibling tree (`build-foo/`, `build-ex/`, …) per feature
-— a second tree doubles configure/build/test time and drifts out of sync.
-To change what gets built, just re-run `cmake -B build/flavors/<name>` with
-the option flipped; CMake updates the existing cache in place:
+`build/` 只容纳各个构建目录，不可直接作为配置目标。普通功能开关可在同一构建目录中修改；工具链、架构、检测器或 ABI 选项变化时换目录。修改响应式核心前，先在独立的检测构建中运行压力测试：
 
 ```bash
-cmake -B build/flavors/dev -DARIA_BUILD_QT6=ON   # enable an adapter in the same tree
-cmake --build build/flavors/dev -j
-ctest --test-dir build/flavors/dev --output-on-failure
-```
-
-Common options (all default to the value shown; flip on the existing
-`build/`):
-
-| Option | Default | Effect |
-|---|---|---|
-| `ARIA_BUILD_TESTS` | `ON` | unit/fuzz suites + `ctest` |
-| `ARIA_BUILD_BENCHMARK` | `ON` | `benchmark/` |
-| `ARIA_BUILD_SHARED` | `ON` | runtime/binding as SHARED (required by the cross-dylib acceptance test) |
-| `ARIA_BUILD_QT6` | `OFF` | Qt6 adapter |
-| `ARIA_BUILD_HTTP` | `OFF` | HTTP/REST/SSE adapter |
-| `ARIA_ENABLE_ASAN` / `_UBSAN` / `_TSAN` | `OFF` | sanitizer passes (use a *throwaway* tree only here, e.g. `build/flavors/asan/`, since the flags change the ABI) |
-
-> The one legitimate reason to keep a second tree is a sanitizer/ABI-altering
-> build (`-DARIA_ENABLE_ASAN=ON` etc.), because those flags are not safe to
-> mix with a normal build in the same cache.
-
-One-liners:
-
-```bash
-scripts/build.sh tests      # release + ctest          (macOS/Linux)
-scripts/build.sh asan       # debug + ASan + UBSan
-scripts/build.sh tsan       # debug + ThreadSanitizer
-scripts\build.ps1 tests     # MSYS2 UCRT64             (Windows)
-scripts\build-msvc.ps1 tests # MSVC / VS 2022           (Windows)
-```
-
-Run the fuzzers (lifecycle / re-entrancy invariants) before touching the
-reactive core:
-
-```bash
-cmake -B build/flavors/asan -DARIA_ENABLE_ASAN=ON -DARIA_ENABLE_UBSAN=ON
 cmake --build build/flavors/asan -j --target aria_fuzz
 ARIA_FUZZ_ITERS=200000 ./build/flavors/asan/bin/aria_fuzz
 ```
 
-## Code style
+| CMake 开关 | 默认值 | 用途 |
+|---|---|---|
+| `ARIA_BUILD_TESTS` | `ON` | 单元测试、模糊测试及 CTest |
+| `ARIA_BUILD_BENCHMARK` | `ON` | 编译基准程序 |
+| `ARIA_BUILD_SHARED` | `ON` | 构建共享库，跨动态库验收依赖此项 |
+| `ARIA_BUILD_QT6`、`ARIA_BUILD_HTTP` | `OFF` | 分别启用 Qt 和 HTTP/REST/SSE 适配器 |
+| `ARIA_ENABLE_ASAN`、`ARIA_ENABLE_UBSAN`、`ARIA_ENABLE_TSAN` | `OFF` | 地址、未定义行为和线程检测 |
 
-- Enforced by `.clang-format` and `.clang-tidy` — run both before pushing:
+上表是直接配置 CMake 的默认值。统一脚本会按平台和参数选择功能，可先用 `--dry-run` 查看实际计划。
 
-  ```bash
-  clang-format -i $(git diff --name-only --diff-filter=ACM | grep -E '\.(hpp|cpp|h)$')
-  clang-tidy -p build/flavors/release <changed files>
-  ```
+## 代码与分层约束
 
-- Public symbols live in `aria::` (or `aria::reactive::` / `aria::async::` /
-  `aria::binding::`). Users never qualify a constraint name with an
-  implementation namespace (see `docs/reference/api-style.md`, S-1).
-- Warnings are errors. Do not silence a warning without a one-line comment
-  explaining why it is a false positive.
-
-## Tests
-
-- New behaviour requires tests in the matching `modules/*/tests/` suite.
-- Behaviour that crosses a documented contract (lifecycle `L-N`, error
-  `E-N`, list-diff `LD-N`, diagnostics `D-N`, api-style `S-N`,
-  selection `SE-N`) must reference the contract ID in the test name or a
-  comment.
-- Performance-sensitive changes update `benchmark/` and, if they shift a
-  baseline, `benchmark/thresholds.json` with justification.
-
-## Submitting changes
-
-1. Open an issue first for design changes. For a new module, cross-module
-   protocol, ABI change or foundational dependency replacement, include a
-   proposal with motivation, alternatives, compatibility, tests and rollback.
-   Keep the accepted decision in the relevant guide or contract.
-2. Keep PRs focused; one logical change per PR.
-3. Ensure `ctest --output-on-failure` is green; note which toolchain(s) you
-   ran.
-4. Update the relevant doc(s) under `docs/` in the same PR.
-
-## Layering rules (do not violate)
-
-```
-adapters  →  binding  →  runtime
-                 │   ↘     ↙
-                 ↓    core  →  abi
-               async  →  core  →  abi
-```
-
-- `binding` depends on `async` (for `ViewModelScope` / `Navigation`
-  cancellation), but `BindingEngine` and its `bind_*` methods stay
-  async-agnostic: they operate purely on `Property<T>` and never name an
-  `AsyncCommand` type. Wire the async→binding integration through primitives
-  like `BindingEngine::bind_view_lifetime`; do NOT add an `AsyncCommand`
-  parameter or overload to the engine itself.
-- `core` and `abi` have zero external dependencies.
-
-## License
-
-By contributing you agree your contributions are licensed under the project's
-MIT License.
+- 使用 `.clang-format`、`.clang-tidy` 和[公开 API 规范](docs/reference/api-style.md)。把警告当错误处理；只有确认是误报时才能局部抑制，并写明原因。
+- `core` 和 `abi` 不依赖外部运行库。`async` 建立在 `core` 之上，`binding` 通过 `FeatureScope` 和导航使用异步取消能力。`BindingEngine` 不直接依赖 `AsyncCommand`；用 `bind_view_lifetime` 等回调连接二者。
+- 核心、运行时和绑定层不新增外部运行依赖。适配器依赖须锁定来源、版本与校验值，使用 `cmake/ariaFetchPinned.cmake` 和统一依赖工具。
+- 提交贡献即同意依据本项目的 [MIT 许可证](LICENSE)授权。

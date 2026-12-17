@@ -1,14 +1,10 @@
-# Collections
+# 集合
 
-Keep one mutable `ObservableList<T>` and derive the rows each host needs. The
-source owns `std::shared_ptr<T>` handles. A visible row number is neither a
-stable identity nor necessarily an index into the source.
+保持一个可变的 `ObservableList<T>`，并为每个宿主推导所需的行。源拥有 `std::shared_ptr<T>` 句柄。可见行号既不是稳定的标识，也不一定对应源中的索引。
 
-## Filter, sort and select
+## 筛选、排序和选择
 
-This program links to `aria::core`. It selects a row, hides it by changing
-only the filter, then removes it from the source. The two operations have
-different effects on the selection.
+该程序链接到 `aria::core`。它选择一行，仅通过更改过滤器来隐藏该行，然后从数据源中移除该行。这两个操作对选中状态有不同的影响。
 
 ```cpp
 #include <aria/observable_list.hpp>
@@ -45,51 +41,31 @@ int main() {
 }
 ```
 
-The factories deduce the source type. Each stage keeps its source alive
-(D-41). Predicates, comparators and key extractors take `const T&`, not a
-shared pointer. In a UI, run selection and page changes on the graph thread.
+工厂推导源类型。每个阶段保持其源对象存活（D-41）。谓词、比较器和键提取器接受 `const T&`，而非共享指针。在 UI 中，将在图线程上运行选择和页面更改操作。
 
-## Which row stays selected?
+## 选中状态如何保留？
 
-- **SE-1 / SE-2:** `Selection<T>` holds one handle or null. `MultiSelection<T>`
-  keeps distinct handles in pick order. Use `selected()` to observe either.
-- **SE-3:** `bind_to` takes an `ObservableList<T>&`. A move preserves identity.
-  After Remove, Replace or Reset, a handle survives only if at least one
-  occurrence remains in the replayed rows. Replacing a row with a new object
-  that has the same application ID can therefore clear selection.
-- **SE-4:** to retain a hidden selection, bind to the source as above. For
-  visible-only selection, also observe the filtered list and clear handles
-  missing from the visible rows. Do not pass a `FilteredList` to `bind_to`.
-- **SE-5:** `unbind()` stops tracking changes; `clear()` drops the selection.
-  Retain the subscription returned by `observe()` for as long as you need it.
+- **SE-1 / SE-2：** `Selection<T>` 保存一个句柄或空值。`MultiSelection<T>` 按选择顺序保存不同的句柄。使用 `selected()` 来观察二者。
+- **SE-3:** `bind_to` 接受一个 `ObservableList<T>&`。移动操作保留标识。在 Remove、Replace 或 Reset 之后，句柄仅在重放行中至少存在一个实例时才存活。因此，用具有相同应用 ID 的新对象替换一行可能会清除选择。
+- **SE-4:** 为保留隐藏的选择，如上绑定到源。对于仅可见的选择，还需观察过滤后的列表，并清除未出现在可见行中的句柄。不要将 `FilteredList` 传递给 `bind_to`。
+- **SE-5:** `unbind()` 停止跟踪更改；`clear()` 撤销选择。保留通过 `observe()` 返回的订阅，直到不再需要为止。
 
-## Refresh and page through data
+## 刷新与分页
 
-For a fresh snapshot call `rows->reconcile(fresh, [](const Row& r) { return r.id; })`.
-With unique keys it emits ordinary edits, not necessarily the shortest diff
-(D-14). Duplicate keys in the incoming data can cause an empty Reset followed
-by Inserts. To retain selection across new allocations, save the application
-ID before refresh and reselect the matching **new handle** afterward.
+对于一个新鲜快照调用 `rows->reconcile(fresh, [](const Row& r) { return r.id; })`。使用唯一键时会发出普通编辑，不一定是最短的差异（D-14）。输入数据中的重复键可能导致一个空的 Reset 后接 Inserts。为了在新分配中保留选择，刷新前保存应用程序 ID，之后重新选择匹配的 **新句柄**。
 
-`page_index()` is zero-based and `page_size()` controls the window. Both are
-live properties (PG-2). Paging does not fetch data: request the next batch
-only once, and ignore late responses after the query changes.
+`page_index()` 是零基的，`page_size()` 控制窗口。两者均为实时属性（PG-2）。分页不会获取数据：仅在首次请求时获取下一批数据，查询变更后忽略后续响应。
 
-| Need | Operation |
-|---|---|
-| Edit one row | `push_back`, `insert`, `replace_at`, `move`, `remove_at` |
-| Edit many rows | `insert_range(index, first, last)`, `remove_range(index, count)`, `remove_all(predicate)`, `clear()` |
-| Read safely | `at(i)` throws on an invalid index. `index_of(handle.get())` returns `size()` if absent. |
-| Map rows | `mapped<Target>` takes a function returning `std::shared_ptr<Target>`; opt in to remapping on item changes if needed. |
-| Collapse or group keys | `distinct<Key>` keeps one representative. `grouped<Key>` exposes groups with their own item lists. |
+| 需求 | 操作 |
+| --- | --- |
+| 请提供需要编辑的具体内容或上下文，以便我进行修改。 | `push_back`, `insert`, `replace_at`, `move`, `remove_at` |
+| 编辑多行 | `insert_range(index, first, last)`, `remove_range(index, count)`, `remove_all(predicate)`, `clear()` |
+| 请安全地读取 | `at(i)` 在无效索引时抛出异常。`index_of(handle.get())` 若未找到则返回 `size()`。 |
+| Map 行 | `mapped<Target>` 接受一个返回 `std::shared_ptr<Target>` 的函数；如需在项目更改时进行重映射，请启用该选项。 |
+| 折叠或分组键 | `distinct<Key>` 保留一个代表项。`grouped<Key>` 暴露带有各自项列表的组。 |
 
-## Rendering changes
+## 根据变更事件更新界面
 
-Initialize the host's row mirror from `snapshot()` and subscribe with
-`observe()` while the writer is quiescent. Replay changes in order. Apply
-Insert, Remove, Replace and ItemChanged at `index`, and Move from `from_index`
-to `index`. For Reset replace the whole mirror with `*change.snapshot`, which
-need not be empty. Never reconstruct an intermediate change from a later
-`at()` call. Keep the event's owning payload when crossing threads.
+初始化宿主的行镜像从 `snapshot()`，并在写入器静默时通过 `observe()` 订阅。按顺序重放更改。在 `index` 处应用插入、删除、替换和项更改，并将 `from_index` 处的项移动到 `index`。对于重置，将镜像替换为 `*change.snapshot`，无需为空。从后续的 `at()` 调用中绝不重建中间更改。跨线程时保留事件的所有者负载。
 
-[Event ordering and derived views](../reference/list-diff-contract.md) · [Qt lists](adapters/qt6.md) · [AppKit tables](adapters/appkit.md)
+[事件顺序与派生视图](../reference/list-diff-contract.md) · [Qt 列表](adapters/qt6.md) · [AppKit 表格](adapters/appkit.md)

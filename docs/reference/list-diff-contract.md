@@ -1,36 +1,20 @@
-# Aria List Diff Contract
+# 列表变更契约
 
-> This document is the framework's authoritative reference for **list
-> change semantics**.
-> Any type that satisfies the `aria::ListSource` concept
-> (`ObservableList<T>` / `FilteredList<T>` / `SortedList<T>` /
-> `MappedList<S,T>` and any future derived list) MUST emit
-> `ListChange<T>` events that follow this contract.
-> Every list consumer MUST interpret event streams according to these rules,
-> with or without an attached UI.
+> 本文件是 **列表变更语义** 的权威参考。任何满足 `aria::ListSource` 概念（`ObservableList<T>` / `FilteredList<T>` / `SortedList<T>` / `MappedList<S,T>` 以及任何未来派生的列表）的类型 MUST 发出 `ListChange<T>` 事件，并遵循此协议。每个列表消费者 MUST 根据这些规则解释事件流，无论是否附加了 UI。
 >
-> Together with [`lifecycle.md`](./lifecycle.md),
-> [`api-style.md`](./api-style.md) and
-> [`error-model.md`](./error-model.md), this file forms the framework's
-> contract document family. Every contract item is numbered `D-N` so
-> that code, tests, and the CHANGELOG can reference it directly.
+> 与 [`lifecycle.md`](./lifecycle.md)、[`api-style.md`](./api-style.md) 和 [`error-model.md`](./error-model.md) 一起，本文件构成了框架的契约文档系列。每个契约项均以 `D-N` 编号，以便代码、测试和 CHANGELOG 直接引用。
 
-To keep a list in sync across different UIs, every adapter needs these guarantees:
+为在不同 UI 之间保持列表同步，每个适配器都需要以下保证：
 
-1. **Self-contained**: every event can be interpreted in isolation,
-   without scanning history.
-2. **Deterministic ordering**: the event sequence for a batched
-   mutation is **fully determined** — no implementation-defined
-   ordering.
-3. **Consumable**: any adapter consumes the same events with the same
-   code — no matter whether the source is a real `ObservableList`, a
-   derived list, or a test fake.
+1. **自包含**：每个事件可以独立解释，无需扫描历史记录。
+2. **确定性顺序**：一批次突变的事件序列是**完全确定的** —— 没有实现定义的顺序。
+3. **可消耗的**：任何适配器使用相同的代码消费相同的事件 —— 无论源是真实的 `ObservableList`、衍生列表还是测试假数据。
 
 ---
 
-## 1. ListChangeKind protocol
+## 1. ListChangeKind 协议
 
-### D-1: six-value enum, never reordered
+### D-1: 六值枚举，不可重排
 
 ```cpp
 enum class ListChangeKind {
@@ -43,12 +27,9 @@ enum class ListChangeKind {
 };
 ```
 
-The numeric ordering is stable — **never reordered**, new entries can
-only be appended. Reason: this enum crosses the ABI boundary
-(`abi::SignalErased` multicasts `ListChange<T>`); reordering would
-break binary compatibility.
+数值的顺序是稳定的 —— **永远不会重排**，新条目只能追加。原因：该枚举跨越了 ABI 边界（`abi::SignalErased` 多播 `ListChange<T>`）；重排将破坏二进制兼容性。
 
-### D-2: ListChange<T> field semantics
+### D-2: ListChange<T> 字段语义
 
 ```cpp
 template<class T>
@@ -61,229 +42,141 @@ struct ListChange {
 };
 ```
 
-| `kind` | meaning of `index` | meaning of `item` | `from_index` |
-|---|---|---|---|
-| `Insert` | position after insertion into the receiver's mirror | owning handle to the inserted element | 0 |
-| `Remove` | position before removal from the mirror | owning handle to the removed element | 0 |
-| `Replace` | position of the replaced element | owning handle to the new element | 0 |
-| `ItemChanged` | element's position in the mirror | owning handle to that element | 0 |
-| `Reset` | 0 | empty | 0 |
-| `Move` | position after the move in the mirror | owning handle to the moved element | position before the move |
+| `kind` | `index` 表示一个索引值，用于标识数组、容器或序列中的特定元素位置。 | `item` 表示一个被管理的对象，通常用于资源管理或容器中，其生命周期由关联的智能指针或容器控制。 | `from_index` |
+| --- | --- | --- | --- |
+| `Insert` | 插入到接收器镜像中的位置 | 拥有该插入元素的句柄 | 0 |
+| `Remove` | 移除前在镜像中的位置 | 拥有被移除元素的句柄 | 0 |
+| `Replace` | 替换元素的位置 | 拥有新元素的句柄 | 0 |
+| `ItemChanged` | 元素在镜像中的位置 | 拥有该元素的句柄 | 0 |
+| `Reset` | 0 | 空 | 0 |
+| `Move` | 移动后在镜像中的位置 | 拥有该移动元素的句柄 | 移动前的位置 |
 
-`Reset` always carries a non-null `snapshot`, including for an empty list.
-Other kinds carry no snapshot. The snapshot contains the complete replacement
-sequence, not another stream of edits.
+`Reset` 始终携带一个非空的 `snapshot`，包括对于空列表的情况。其他类型不携带 snapshot。该 snapshot 包含完整的替换序列，而非另一系列编辑。
 
-### D-3: event payloads own their elements
+### D-3: 事件负载拥有其元素
 
-Copying an event retains its `item` or `snapshot`, so adapters can queue it
-across threads without borrowing an element from the source. The pointed-to
-`T` remains a shared, potentially mutable object: owning an event preserves
-identity and lifetime, not a deep historical copy of each field.
+复制一个事件会保留其 `item` 或 `snapshot`，因此适配器可以在线程间排队该事件而无需从源借用元素。所指向的 `T` 仍是一个共享的、可能可变的对象：拥有一个事件保留了身份和生命周期，而不是每个字段的深层历史副本。
 
-Consumers MUST use `change.item` and `change.snapshot` to interpret events.
-They MUST NOT fetch `source.at(change.index)` or a later source snapshot to
-recover an event payload. The source may already contain later batch edits
-or a reentrant mutation made by an earlier observer.
+消费者必须使用 `change.item` 和 `change.snapshot` 来解释事件。它们不得通过获取 `source.at(change.index)` 或之后的源快照来恢复事件负载。源可能已经包含后续的批量编辑或由更早观察者进行的递归突变。
 
 ---
 
-## 2. Event ordering protocol
+## 2. 事件排序协议
 
-### D-10: single-item ops emit exactly one event
+### D-10: 单项操作发出恰好一个事件
 
-| API | Event |
-|---|---|
-| `push_back(x)` / `emplace_back(...)` / `insert(pos, x)` | 1 × Insert |
-| `remove_at(i)` / `remove_first(pred)` (when matched) | 1 × Remove |
-| `replace_at(i, x)` | 1 × Replace |
-| `move(from, to)` (from != to and both in-range) | 1 × Move |
+| API | 事件 |
+| --- | --- |
+| `push_back(x)` / `emplace_back(...)` / `insert(pos, x)` | 1 × 插入 |
+| `remove_at(i)` / `remove_first(pred)`（当匹配时） | 1 × Remove |
+| `replace_at(i, x)` | 1 × 替换 |
+| `move(from, to)`（from != to 且两者均在范围内） | 1 × Move |
 | `clear()` | 1 × Reset |
-| `T::on_changed` fires (only when T exposes it) | 1 × ItemChanged |
+| `T::on_changed` 会触发（仅当 T 暴露该方法时） | 1 × ItemChanged |
 
-`move(from, to)` with `from == to` or out-of-range emits **no** event.
+当 `from == to` 或索引越界时，`move(from, to)` **不发出**事件。
 
-### D-11: batch events use incremental mirror coordinates
+### D-11: 批处理事件使用增量镜像坐标
 
-Batch operations commit their structural changes efficiently, then deliver
-an ordered edit stream. Apply each event to the result of applying all
-preceding events; the producer may already hold the final batch state.
+批量操作高效地提交结构变更，随后按顺序交付编辑流。将每个事件应用到应用所有先前事件的结果上；生产者可能已经持有最终的批次状态。
 
-- `insert_range(0, [a, b, c])` emits `Insert(0, a)`, `Insert(1, b)`,
-  `Insert(2, c)`.
-- `remove_range(1, 2)` over `[A, B, C, D]` emits `Remove(1, B)` and
-  `Remove(1, C)`. The receiver's mirror becomes `[A, C, D]`, then `[A, D]`.
-- Every batch is queued before fanout. Reentrant edits are appended after
-  the already committed batch and delivered after the current fanout.
+- `insert_range(0, [a, b, c])` 依次发出 `Insert(0, a)`、`Insert(1, b)`、`Insert(2, c)`。
+- `remove_range(1, 2)` 对 `[A, B, C, D]` 发出 `Remove(1, B)` 和 `Remove(1, C)`。接收器的镜像变为 `[A, C, D]`，然后变为 `[A, D]`。
+- 每个批次在分发前被排队。可重入的编辑被追加到已提交批次之后，并在当前分发完成后进行分发。
 
-This permits one vector insertion or compaction for a whole range while
-keeping a deterministic stream for every adapter. Source reads during a
-callback are live reads; event coordinates belong to the receiver's mirror.
+这允许对整个范围进行一次向量插入或压缩，同时为每个适配器保持确定性的流。回调期间的源读取是实时读取；事件坐标属于接收器的镜像。
 
-### D-12: Reset replaces the complete mirror
+### D-12: Reset 替换完整的镜像
 
-On `Reset`, replace the mirror with `*change.snapshot`. The replacement may
-be nonempty, for example after a derived view rebuild. No follow-up inserts
-are required to describe that snapshot. `clear()` emits an empty snapshot.
+在调用 `Reset` 时，将镜像替换为 `*change.snapshot`。替换内容可能非空，例如在派生视图重建之后。无需后续插入操作来描述该快照。`clear()` 发出一个空快照。
 
-### D-13: ItemChanged is best-effort, only when T fits the convention
+### D-13：ItemChanged 是尽力而为的，仅当 T 符合约定时才适用
 
-`ObservableList<T>` installs a per-item subscription only when `T`
-exposes `Subscription on_changed(std::function<void(const T&)>)`.
-One subscription is installed per distinct object handle. If the same object
-occupies multiple rows, ItemChanged emits once for every valid occurrence,
-using indices frozen when the notification was produced.
-`Property<U>` and friends qualify; user-defined types that don't have
-that signature simply never get `ItemChanged` events — by design, not
-a bug.
+`ObservableList<T>` 仅在 `T` 暴露 `Subscription on_changed(std::function<void(const T&)>)` 时为每个项安装一个订阅。每个不同的对象句柄安装一个订阅。如果同一对象占据多个行，ItemChanged 会为每个有效的出现发出一次通知，使用通知生成时冻结的索引。`Property<U>` 及其相关类型符合此条件；用户自定义类型如果没有该签名，则永远不会收到 `ItemChanged` 事件 —— 这是设计如此，而非错误。
 
-ItemChanged on derived lists (FilteredList / SortedList / MappedList)
-does NOT necessarily mirror upstream events 1:1:
-- `FilteredList` only forwards ItemChanged for elements that pass its
-  predicate.
-- `MappedList` remaps the element and emits Replace with the new owning
-  handle, so downstream mirrors adopt the new object identity.
-- `SortedList` emits Move followed by ItemChanged at the destination when
-  the value changes its sorted position. Both belong to one ordered batch.
-  A value change that retains its position emits only ItemChanged.
+ItemChanged 事件在派生列表（FilteredList / SortedList / MappedList）上并不一定与上游事件 1:1 地对应。
+- `FilteredList` 仅对通过其谓词的元素转发 ItemChanged。
+- `MappedList` 重新映射元素并发出 Replace 以使用新的拥有句柄，因此下游镜像采用新的对象标识。
+- `SortedList` 在值改变其排序位置时，在目标位置发出 Move 后接 ItemChanged，二者属于同一有序批次。值改变位置但保持原有位置时，仅发出 ItemChanged。
 
-Derived-list specifics: see D-30.
+派生列表的具体说明：参见 D-30。
 
-### D-14: `reconcile` produces a normal event stream, never new semantics
+### D-14: `reconcile` 产生一个正常的事件流，从不引入新的语义。
 
-`ObservableList<T>::reconcile(next, key_of)` brings the list in line with a
-whole new sequence. It introduces **no new event kind and no new index rule**:
-it drives the ordinary mutators, so every emission already obeys D-1, D-2 and
-the D-11 "as observed" index rule.
+`ObservableList<T>::reconcile(next, key_of)` 将列表调整至一个全新的序列。它**不引入新的事件类型和新的索引规则**：它驱动普通的修改器，因此每个发出的值已遵守 D-1、D-2 和 D-11 "as observed" 索引规则。
 
-Why it exists: every other mutator is imperative (the caller names the
-operation), but server-backed data arrives declaratively — a whole new array,
-with no indication of what moved. The alternatives were `clear()` +
-`insert_range`, which emits Reset and therefore costs the observer its
-selection, scroll position and row animations (D-12), or a hand-rolled diff in
-user code, which forces the caller to track the intermediate coordinate system
-`move(from, to)` operates in.
+为什么需要它：其他所有可变操作都是命令式的（调用者显式指定操作），但服务器端数据以声明式方式到达——整个新数组，没有任何关于什么发生了变化的指示。替代方案是 `clear()` + `insert_range`，这会发出 Reset 通知，导致观察者丢失其选中项、滚动位置和行动画（D-12），或者需要用户手动实现差异比较，迫使调用者跟踪 `move(from, to)` 操作所使用的中间坐标系。
 
-Guarantees:
+保证：
 
-1. **Identity** is decided by `key_of` (default: the element's address).
-   Elements with equal keys are the same logical row across reconciles.
-2. **Event mapping**:
-   - key present before, absent after → `Remove`
-   - key absent before, present after → `Insert`
-   - key survives, handle differs → `Replace`
-   - key survives, position differs → `Move` (never `Remove` + `Insert`,
-     so DE5-conformant adapters keep their row animation)
-   - key survives, handle and position identical → **no event**
-3. **Atomicity of the batch**: the whole reconcile holds `emit_seq_`, so
-   observers see one uninterrupted, correctly ordered run of events even if
-   another thread is writing. Wrap the call in `reactive::batch` if
-   downstream `Computed` values should recompute once at the end.
-4. **No spurious Reset**: a reconcile emits `Reset` in exactly one case —
-   `next` contains duplicate keys, which the keyed algorithm cannot
-   represent. It then degrades to a clean rebuild rather than mis-diffing.
-   An in-sync reconcile emits nothing and returns 0.
-5. **Return value** is the number of events emitted.
+1. **身份** 由 `key_of` 决定（默认为元素的地址）。具有相同键的元素在 reconciles 中是同一逻辑行。
+2. **事件映射**:
+   - 键之前存在，之后不存在 → `Remove`
+   - 键在之前不存在，之后存在 → `Insert`
+   - 键仍在但句柄不同 → `Replace`
+   - 键值保留，位置不同 → `Move`（从不执行 `Remove` + `Insert`，因此符合 DE5 的适配器会保持其行动画效果）
+   - key survives, handle 和 position 相同 → **无事件**
+3. **批次的原子性**：整个 reconcile 操作持有 `emit_seq_`，因此即使另一个线程在写入，观察者仍能看到一个不间断且正确排序的事件运行。如果下游 `Computed` 值应在最后一次性重新计算，请将调用包装在 `reactive::batch` 中。
+4. **无误触发重置**：一次 reconcile 仅在 `next` 包含重复键且键控算法无法表示时发出 `Reset`。此时会降级为干净重建，而非错误地进行差异比较。同步的 reconcile 不发出任何内容并返回 0。
+5. **返回值**是发出的事件数目。
 
-An unchanged sequence or append-only update takes expected O(n) work.
-Arbitrary reorderings can take O(n²) because suffix lookup and vector moves
-are linear. This is a keyed sequence reconciliation, not a minimum-edit-distance
-algorithm. Null target handles are ignored. Duplicate target keys produce one
-empty Reset followed by inserts, all in the same ordered batch.
+一个未改变的序列或仅追加更新的预期工作量为 O(n)。任意重新排序可能需要 O(n²) 的时间，因为需要查找后缀并进行向量移动，这些操作是线性的。这是一种键序列的协调，而不是最小编辑距离算法。空的目标句柄会被忽略。重复的目标键将生成一个空的 Reset，然后进行插入操作，所有操作都在同一个有序批次中完成。
 
 ---
 
-## 3. Re-entrancy semantics
+## 3. 重入语义
 
-### D-20: unsubscribe, subscribe, and reentrant edits
+### D-20: 取消订阅、订阅以及可重入编辑
 
-Each fanout snapshots its subscribers and checks connection activity before
-invocation. Disconnecting a later subscriber prevents its callback in the
-current fanout; a callback already executing on another thread may finish.
-No user callback or capture destructor runs under the signal registry lock.
+每个 fanout 在调用前会快照其订阅者并检查连接活动。断开一个后续订阅者会阻止其在当前 fanout 中的回调；一个已经在其他线程上执行的回调可能会完成。没有用户回调或捕获析构函数在信号注册表锁下运行。
 
-List signals serialize nested mutations behind their current fanout and any
-already queued batch. They do not recursively deliver the nested edit ahead
-of older events. Reactive batching is separate and controls graph flushes.
+列表信号会将嵌套的突变序列化，在其当前扇出范围以及任何已排队的批次之后处理。它们不会在旧事件之前递归地提前交付嵌套的编辑。响应式批处理是独立的，用于控制依赖图的刷新。
 
-New subscribers skip events committed before their subscription, including
-the remaining events of an already queued batch. This allows a view created
-inside an observer to initialize from the current source snapshot without
-replaying that old batch twice. Initialization through separate `snapshot()`
-and `observe()` calls must still be serialized against concurrent writers;
-those two calls are not an atomic operation.
+新订阅者会跳过其订阅之前已提交的事件，包括已排队批次中剩余的事件。这使得在观察者内部创建的视图可以从当前源快照初始化，而无需重复播放旧批次。通过单独的 `snapshot()` 和 `observe()` 调用来进行初始化时，仍需对并发写入进行序列化；这两个调用不是原子操作。
 
-### D-21: exceptions thrown from a handler are swallowed
+### D-21: 从处理程序抛出的异常会被吞没
 
-Exceptions escaping a `TypedSignal::connect`-installed handler are
-caught by the invoker (consistent with [`lifecycle.md`](./lifecycle.md)
-L-13 / **S-32**). Rationale: a single misbehaving handler must not
-prevent subsequent handlers from running — observers must catch and
-handle their own exceptions.
+从 `TypedSignal::connect` 安装的处理程序中逃逸的异常将被调用者捕获（与 [`lifecycle.md`](./lifecycle.md) L-13 / **S-32** 一致）。理由是：一个行为异常的处理程序不应阻止后续处理程序运行——观察者必须自行捕获并处理其异常。
 
 ---
 
-## 4. Derived-list contracts
+## 4. 派生列表契约
 
-Derived lists (FilteredList / SortedList / MappedList) still honour
-**D-1 ... D-13** on their own emit stream, but their events do NOT
-necessarily map 1:1 to upstream events.
+派生列表（FilteredList / SortedList / MappedList）仍会在其自身的 emit 流上遵守 **D-1 ... D-13**，但它们的事件并不一定与上游事件一一对应。
 
-### D-29: user projection callbacks and recovery
+### D-29: 用户投影回调和恢复
 
-MappedList mappers, FilteredList predicates and SortedList comparators run
-outside the view's read/write lock, so they may read the view. Nested source
-edits and policy replacements follow the current update instead of interleaving
-with its partially constructed projection.
+映射列表（MappedList）的映射器、过滤列表（FilteredList）的谓词和排序列表（SortedList）的比较器在视图的读/写锁之外运行，因此可以读取视图。嵌套的源编辑和策略替换遵循当前的更新，而不是与其部分构造的投影交错执行。
 
-When a projection callback throws during a source update, the ABI callback
-boundary reports the failure and keeps the previous projection valid. The
-view retains the source events it has consumed. A later successful event (or
-policy replacement for FilteredList/SortedList) rebuilds from that mirror and
-emits an owning Reset snapshot before incremental delivery resumes. Callback
-side effects on application objects cannot be rolled back.
+当投影回调在源更新期间抛出时，ABI回调边界报告失败并保持之前的投影有效。视图保留其已消费的源事件。稍后的成功事件（或 FilteredList/SortedList 的策略替换）会从该镜像重建，并在增量交付恢复前发出一个拥有 Reset 快照。应用对象上的回调副作用无法回滚。
 
 ### D-30: FilteredList
 
-- Upstream `Insert(idx, x)`: emits `Insert(filtered_idx, x)` if
-  `predicate(x)` is true; otherwise nothing.
-- Upstream `Remove(idx, x)`: emits `Remove(filtered_idx)` if `x` was
-  in the filtered view; otherwise nothing.
-- Upstream `Replace(idx, new)`: emits 0/1/2 events based on the
-  predicate result on `old` and `new` (precise mapping in
-  `filtered_list.hpp`).
-- Upstream `ItemChanged(idx, x)`: predicate result may have flipped
-  → emits Insert / Remove / ItemChanged.
-- Upstream `Reset`: emits `Reset`.
-- Upstream `Move`: filtered order follows source order → may emit
-  `Move`, may emit nothing (depends on whether the element is in the
-  filtered view).
+- 上游 `Insert(idx, x)`：如果 `predicate(x)` 为 true，则发出 `Insert(filtered_idx, x)`；否则不发出。
+- 上游 `Remove(idx, x)`：如果 `x` 在过滤视图中，则发出 `Remove(filtered_idx)`；否则不执行任何操作。
+- Upstream `Replace(idx, new)`: 发出 0/1/2 个事件，具体取决于 `old` 和 `new` 的谓词结果（精确映射见 `filtered_list.hpp`）。
+- 上游 `ItemChanged(idx, x)`: 断言结果可能翻转 → 发出 Insert / Remove / ItemChanged。
+- Upstream `Reset`：发出 `Reset`。
+- 上游 `Move`：过滤后的顺序遵循源顺序 → 可能发出 `Move`，也可能发出空值（取决于元素是否在过滤视图中）。
 
-### D-31: SortedList
+### D-31: 排序列表
 
-- Upstream `Insert(idx, x)`: locates the right position in the sorted
-  view and emits `Insert(sorted_idx, x)`.
-- Upstream `Remove`: emits `Remove(sorted_idx)`.
-- Upstream `ItemChanged` that changes the order emits Move followed by
-  ItemChanged at the destination. Downstream predicates and mappers therefore
-  see both the new position and the changed value.
-- Upstream `Reset`: emits `Reset`.
-- Upstream `Move`: **typically not observable** in the sorted view —
-  sort already rearranged the elements, so a physical upstream move
-  doesn't necessarily change the sorted order.
+- 上游 `Insert(idx, x)`：在排序视图中定位正确位置并发出 `Insert(sorted_idx, x)`。
+- 上游 `Remove`：发出 `Remove(sorted_idx)`。
+- 上游 `ItemChanged` 改变顺序时，会在目标位置发出 Move 后接 ItemChanged。因此下游的谓词和映射器会看到新的位置和改变的值。
+- Upstream `Reset`：发出 `Reset`。
+- 上游 `Move`：**通常不可观察**在排序视图中 —— 排序已经重新排列了元素，因此物理上游移动不一定改变排序顺序。
 
-### D-32: MappedList<Source, Target>
+### D-32：MappedList<Source, Target>
 
-- Mapping preserves positions. Insert, Remove, Replace, and Move retain
-  their corresponding mirror coordinates.
-- ItemChanged remaps the source element and emits Replace with the new
-  target handle. Reset carries the complete mapped snapshot.
+- 映射保持位置不变。插入、删除、替换和移动操作保留其对应的镜像坐标。
+- ItemChanged 重新映射源元素并发出 Replace 以新的目标句柄。Reset 携带完整的映射快照。
 
 ---
 
-## 5. ListSource concept
+## 5. ListSource 概念
 
-### D-40: ListSource is the adapter boundary
+### D-40: ListSource 是适配器边界
 
 ```cpp
 template<typename L, typename T>
@@ -296,15 +189,11 @@ concept ListSourceOf = requires(L& l, std::function<void(const ListChange<T>&)> 
 };
 ```
 
-Any adapter that takes a list as `template<ListSource L>` automatically
-honours D-1 ... D-32. Adapters MUST NOT specialise on the concrete
-source type — every built-in derived list guarantees the same
-contract.
+任何接受列表作为`template<ListSource L>`的适配器都会自动遵守 D-1 ... D-32。适配器不得专门针对具体源类型进行特化——每个内置的派生列表都保证相同的契约。
 
-### D-41: derived lists compose
+### D-41: 派生列表组合
 
-Every derived list takes its source as a template parameter constrained to
-`ListSourceOf<Source, T>`, defaulting to `ObservableList<T>`:
+每个派生列表都将源作为受约束于 `ListSourceOf<Source, T>` 的模板参数，缺省为 `ObservableList<T>`。
 
 ```cpp
 template<typename T, typename Source = ObservableList<T>>
@@ -312,8 +201,7 @@ template<typename T, typename Source = ObservableList<T>>
 class FilteredList { ... };
 ```
 
-That means a derived list is itself a legal source for another one, so
-pipelines are expressible:
+这意味着一个派生列表本身也是另一个列表的合法来源，因此可以表达出流水线：
 
 ```cpp
 auto evens  = aria::filtered(src,   [](const Row& r) { return r.v % 2 == 0; });
@@ -322,88 +210,57 @@ auto asc    = aria::sorted(unique,  [](auto& a, auto& b) { return a.v < b.v; });
 auto page= aria::paged(asc, /*page_size=*/20);
 ```
 
-Guarantees:
+保证：
 
-1. **Propagation is transitive** — a mutation on the root list reaches the
-   far end of the chain, with each stage applying its own transformation and
-   emitting per D-1/D-2/D-11 as usual.
-2. **Lifetime is transitive** — each stage holds a strong `shared_ptr` to its
-   source, so holding the last stage keeps the whole chain alive. Intermediate
-   handles may be dropped.
-3. **No behavioural change for single-level use.** The default source type
-   means existing spellings (`FilteredList<Row> f{src, pred};`) are unaffected.
+1. **传播是传递的** —— 对根列表的修改会传播到链的末端，每个阶段应用自身的转换，并如往常一样按 D-1/D-2/D-11 发出信号。
+2. **生命周期是传递的** — 每个阶段都持有其源的强 `shared_ptr`，因此持有最后一个阶段将使整个链保持活动。中间句柄可能被丢弃。
+3. **单层使用的语义不变。** 默认源类型意味着现有写法（`FilteredList<Row> f{src, pred};`）不会受到影响。
 
-Prefer the `filtered()` / `sorted()` / `paged()` / `mapped<Target>()` /
-`distinct<Key>()` / `grouped<Key>()` factory helpers: they deduce the source
-type, so the chain does not have to be spelled out
-(`SortedList<Row, FilteredList<Row>>` and so on).
+优先使用 `filtered()` / `sorted()` / `paged()` / `mapped<Target>()` / `distinct<Key>()` / `grouped<Key>()` 工厂辅助函数：它们推导源类型，因此无需显式写出链式结构（如 `SortedList<Row, FilteredList<Row>>` 等）。
 
-Ordering caveat: composing stages that each re-order (for example
-`sorted -> sorted`) is legal but pointless — the last stage wins. Compose
-stages that do different jobs.
+注意顺序：组合多个重新排序的阶段（例如 `sorted -> sorted`）是合法的，但毫无意义——最后一个阶段会覆盖前面的排序结果。组合执行不同操作的阶段。
 
 ---
 
-## 6. Conformance suite — self-validation kit for any list impl
+## 6. 合规套件 — 任何列表实现的自我验证工具
 
 ### D-50: `<aria/testing/list_conformance.hpp>`
 
-Any **new derived-list implementation** (or test fake) MUST pass the
-framework-provided conformance suite. The suite is templated on
-`<ListSource L>` and translates every mechanically verifiable fact
-from D-1 ... D-32 into doctest test cases.
+任何**新的衍生列表实现**（或测试假对象）都必须通过框架提供的符合性测试套件。该套件以`<ListSource L>`为模板参数，并将D-1至D-32中每个可机械验证的事实转换为doctest测试用例。
 
-- Adapter tests call `aria::testing::run_list_source_conformance<L>(factory)`
-  to run every case automatically.
-- `factory` is a `() -> shared_ptr<L>` callable that produces a fresh
-  empty `L` on each call.
-- The suite drives insert / remove / replace / move / reset / batch
-  operations and asserts that the emitted event sequence matches the
-  contract.
+- 适配器测试通过调用 `aria::testing::run_list_source_conformance<L>(factory)` 自动运行每个测试用例。
+- `factory` 是一个 `() -> shared_ptr<L>` 可调用对象，每次调用都会生成一个新的空 `L`。
+- 该套件驱动插入/删除/替换/移动/重置/批量操作，并断言发出的事件序列与契约一致。
 
-### D-51: implementations that pass today
+### D-51: 今天通过的实现方案
 
-- `ObservableList<T>` — backed directly by it; conformance acts as
-  its source of truth.
-- `FilteredList / SortedList / MappedList` — covered by dedicated
-  tests for D-30 / D-31 / D-32.
-- Any future derived list (incl. P1-roadmap items such as
-  `GroupedList` / `WindowedList`) MUST run the conformance suite in
-  the merging PR.
+- `ObservableList<T>` — 由其直接支持；符合性作为其真实来源。
+- `FilteredList / SortedList / MappedList` — 由专为 D-30 / D-31 / D-32 编写的测试覆盖。
+- 任何未来的派生列表（包括 P1 路线图项目，如 `GroupedList` / `WindowedList`）必须在合并请求中运行一致性测试套件。
 
 ---
 
-## 7. Anti-patterns
+## 7. 反模式
 
-| # | Anti-pattern | Consequence | Correct approach |
-|---|---|---|---|
-| DE1 | Observer keeps only `change.item.get()` for a later frame | Dropping the owning event may destroy the element | Retain the shared handle or event |
-| DE2 | Observer interprets an event using live source size | The source may already contain later edits | Apply edits to an incremental mirror |
-| DE3 | Observer recovers any event payload using `list.at(idx)` | The indexed row may already have changed | Use the owning `item` or Reset `snapshot` |
-| DE4 | Throwing inside an emit callback | Exception is swallowed but can still corrupt state observed by later handlers | Use try/catch inside the handler |
-| DE5 | Treating `Move(to=2, from=5)` as `Remove(5) + Insert(2)` | Adapters lose the "this is a move, not a destroy" signal | Adapters MUST distinguish Move from Remove+Insert |
-| DE6 | Inside an `ItemChanged` callback, writing the element's `Property<T>` back | Feedback loop — relies on the equality gate to break or loops forever | `ItemChanged` is an observation event; do not `set` from inside it |
-
----
-
-## 8. Cross-document references
-
-- [`lifecycle.md`](./lifecycle.md) **L-13 / L-30 / L-31** specifies
-  the snapshot semantics of emit, "install subscriptions outside the
-  write lock", and observer ordering. D-20 / D-3 here depend
-  directly on those.
-- [`api-style.md`](./api-style.md) **S-3** requires that public types
-  like `ListChangeKind` live under `aria::` — D-1 already complies.
-- [`error-model.md`](./error-model.md) does not produce list errors
-  (allocation, predicates, and other user callbacks can fail), but a `Property<T>` element's
-  `Validator` error stream may flow through `ItemChanged`, indirectly
-  driving derived-list re-filtering.
+| # | 反例 | 后果 | 正确的做法是确保所有线程在访问共享数据时都进行适当的同步，以避免数据竞争和未定义行为。 |
+| --- | --- | --- | --- |
+| DE1 | 观察者仅保留 `change.item.get()` 供后续帧使用 | 释放拥有该事件的句柄可能会销毁该元素 | 保留共享句柄或事件 |
+| DE2 | 观察者使用实时源大小解释事件 | 源可能已经包含后续的修改 | 对一个增量镜像应用编辑修改 |
+| DE3 | 观察者使用 `list.at(idx)` 恢复任何事件负载 | 索引行可能已经发生变化 | 使用拥有权的 `item` 或重置 `snapshot` |
+| DE4 | 在 emit 回调中抛出异常会导致未定义行为。 | 异常被吞没但可能仍会破坏后续处理程序观察到的状态 | 应在处理程序内部使用 try/catch。 |
+| DE5 | 将 `Move(to=2, from=5)` 视为 `Remove(5) + Insert(2)` | 适配器丢失了“这是一个移动操作，而非销毁”信号 | 适配器必须区分 Move 与 Remove+Insert |
+| DE6 | 在 `ItemChanged` 回调内部，将元素的 `Property<T>` 写回。 | 反馈循环 — 依赖于等值门来终止或无限循环 | `ItemChanged` 是一个观察事件；不要在其中 `set` |
 
 ---
 
-## 9. Document governance
+## 8. 跨文档引用
 
-Every change to `ListChangeKind` / `ListChange` / `ListSource` MUST
-flow as: doc change → code change → conformance-suite change.
-Any new `ListChangeKind` value MUST first be registered in the D-1
-table here together with an explicit ABI-compatibility strategy.
+- [`lifecycle.md`](./lifecycle.md) **L-13 / L-30 / L-31** 指定了 emit 的快照语义、"在写锁之外安装订阅" 以及观察者顺序。D-20 / D-3 这里直接依赖于这些内容。
+- [`api-style.md`](./api-style.md) **S-3** 要求像 `ListChangeKind` 这样的公共类型位于 `aria::` 下 —— D-1 已经符合该要求。
+- [`error-model.md`](./error-model.md) 不产生列表错误（分配、谓词和其他用户回调可能会失败），但一个 `Property<T>` 元素的 `Validator` 错误流可能通过 `ItemChanged` 间接驱动派生列表的重新过滤。
+
+---
+
+## 9. 文档治理
+
+每个对 `ListChangeKind` / `ListChange` / `ListSource` 的修改必须遵循：文档变更 → 代码变更 → 兼容性测试套件变更。任何新的 `ListChangeKind` 值必须首先在此处的 D-1 表中注册，并明确说明其 ABI 兼容性策略。

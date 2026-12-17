@@ -1,60 +1,39 @@
-# Architecture
+# 架构设计
 
-Aria exists to give everyone the power to build software of their own. The
-first version might start with a conversation. The next one must still be a
-normal C++23 project that another person can read, test and change.
+Aria 的存在是为了赋予每个人构建自己软件的能力。第一个版本可能从一次对话开始。下一个版本仍必须是一个正常的 C++23 项目，其他人可以阅读、测试和修改。
 
-[Maintenance policy](ROADMAP.md) · [Architecture diagram](marketing/images/aria-arch.svg)
+[维护策略](ROADMAP.md) · [架构图](marketing/images/aria-arch.svg)
 
-## The Aria principle: one core, many ways in
+## 一份业务内核，多种交互入口
 
 **业务是内核，交互是入口。界面可以没有，规则只写一次。**
 
-The application is defined by the decisions it makes, not by a screen.
-A host sends an intent and observes a result. It can be a CLI, an AI tool,
-a batch job, or a native window. A host does not have to implement `IView`.
+应用程序由其做出的决策定义，而非由屏幕定义。宿主发送一个意图并观察结果。它可以是CLI、AI工具、批处理作业或原生窗口。宿主无需实现`IView`。
 
-| Host | Input | Output | Additional requirements |
-|---|---|---|---|
-| CLI / automation | Arguments or stdin | stdout, stderr and exit status | None beyond `aria::core` for reactive commands |
-| In-process agent or job | Typed call | Result or subscription | Application controls permissions and lifetime |
-| Native UI | Gesture, edit or selection | Native controls | Binding and the selected adapter |
-| Web UI | HTTP actions | REST / SSE | Optional HTTP host and Mira |
+| 宿主 | 输入 | 输出 | 附加要求 |
+| --- | --- | --- | --- |
+| CLI / 自动化 | 参数或标准输入 | 标准输出（stdout）、标准错误（stderr）和退出状态（exit status）是进程间通信的常见方式，用于传递程序执行结果和错误信息。 | 除 `aria::core` 外，无其他用于响应式命令的模块。 |
+| 进程内代理或任务 | 带类型的调用 | 结果或订阅 | 应用程序控制权限和生命周期 |
+| Native UI | 手势、编辑或选择 | 原生控件 | 绑定和所选适配器 |
+| Web UI 是一个用于构建交互式网页界面的框架，它允许开发者使用 C++23 的特性来创建响应式的用户界面。 | HTTP 动作 | REST / SSE | 可选的 HTTP 宿主和 Mira |
 
-- **Intent in.** Parse arguments or translate a gesture into a user action.
-  Layout, keyboard behavior, focus, animation and accessibility stay native.
-- **Decide once.** Shared C++ owns identity, validation, state transitions,
-  persistence decisions, cancellation and recovery. Keep platform APIs behind
-  services. A plain class is enough; opt into lifecycle helpers when useful.
-- **State out.** The core publishes observable values and available actions.
-  Views render them, never carrying a second copy of a business rule.
+- **意图输入。** 解析参数或将手势转换为用户操作。布局、键盘行为、焦点、动画和可访问性保持原生。
+- **一次决定。** 共享 C++ 拥有身份、验证、状态转换、持久化决策、取消和恢复。将平台 API 保留在服务背后。一个普通类就足够了；在需要时才使用生命周期辅助功能。
+- **状态输出。** 核心发布可观察值和可用操作。视图进行渲染，不会携带业务规则的第二份副本。
 
-For example, a native dialog asks whether to save an edited note. The shared
-core decides whether navigation is allowed, keeps the draft on write failure
-and selects the next note only on success or explicit discard. A different
-platform can use an inline prompt without rewriting any of those rules.
+例如，一个本地对话框询问是否保存编辑的便签。共享核心决定是否允许导航，在写入失败时保留草稿，并且仅在成功或显式丢弃时才选择下一个便签。不同的平台可以使用内联提示而无需重写任何这些规则。
 
-**Design test:** Can the application finish that interaction in a test without
-creating a window? Can a second host use the same test without copying a
-branch? If not, examine the boundary before adding a framework abstraction.
+**设计测试：** 应用程序能否在不创建窗口的情况下完成该交互的测试？第二个宿主能否在不复制分支的情况下使用同一测试？若不能，请在添加框架抽象前检查边界。
 
-## Design goals
+## 设计目标
 
-1. **One core, optional hosts.** Use the logic directly, from a CLI, or through
-   desktop, Android JNI, iOS UIKit and browser adapters.
-2. **Explicit dependencies.** Core templates link the compiled `aria::abi`
-   foundation. Add `runtime`, `binding`, and platform adapters as needed.
-3. **Defined binary boundaries.** Shared modules use the same foundation and
-   compatible C++ ABIs. Template layout changes require recompilation; major
-   boundary changes receive a new ABI version.
-4. **Compile-time contracts.** Concepts constrain reactive sources, values,
-   and callbacks at their public entry points.
-5. **Measured performance.** Graph operations stay on one owner thread and
-   reuse traversal storage. Allocations depend on value types, subscription
-   setup, and growth; benchmarks measure actual workloads and build settings.
-   Signal callbacks run outside registry locks.
+1. **一个核心，可选宿主。** 直接使用逻辑，通过 CLI，或通过桌面、Android JNI、iOS UIKit 和浏览器适配器进行调用。
+2. **显式依赖。** 核心模板链接编译后的 `aria::abi` 基础设施。按需添加 `runtime`、`binding` 和平台适配器。
+3. **定义二进制边界。** 共享模块使用相同的基础设施和兼容的 C++ ABI。模板布局变更需要重新编译；主要边界变更将获得新的 ABI 版本。
+4. **编译时契约。** 概念在其公共入口点约束响应式源、值和回调。
+5. **可度量的性能。** 图操作保持在同一个所属线程上并重用遍历存储。内存分配取决于值类型、订阅设置和增长；基准测试测量实际工作负载和构建设置。信号回调在注册表锁之外运行。
 
-## Layer model
+## 分层模型
 
 ```
                       Application code
@@ -80,189 +59,89 @@ branch? If not, examine the boundary before adding a framework abstraction.
                   └──────────────────┘
 ```
 
-The diagram above shows the base layers and adapters. Two independent optional
-capabilities sit alongside the adapters: `aria::i18n` links core for catalogs,
-locale state and reactive text bindings; `aria::app` links binding and
-runtime for module registries, feature factories, contributions and slots.
-Neither requires a platform adapter, a JSON package or networking. See
-[Localization and Application Composition](guide/application-composition.md)
-for ownership, lookup, registration and migration contracts.
+如上图所示，展示了基础层和适配器。两个独立的可选功能与适配器并列存在：`aria::i18n` 将核心与目录、区域状态和响应式文本绑定链接；`aria::app` 将绑定和运行时与模块注册表、功能工厂、贡献和插槽链接。两者均不需要平台适配器、JSON 包或网络功能。有关所有权、查找、注册和迁移契约，请参见 [本地化与应用组合](guide/application-composition.md)。
 
 ### `aria-abi`
 
-The compiled foundation owns type-erased signals, version metadata, the
-process-wide reactive graph, diagnostic storage, and the delayed scheduler
-base. It follows `ARIA_BUILD_SHARED`: shared by default, static for a
-statically linked application. `aria::core` links this complete foundation;
-using a Property does not require linking runtime services.
+编译后的基础拥有类型擦除的信号、版本元数据、进程范围的反应图、诊断存储以及延迟调度器基类。它遵循 `ARIA_BUILD_SHARED`：默认共享，静态链接的应用程序为静态。`aria::core` 链接了这个完整的基础；使用 Property 不需要链接运行时服务。
 
-Shared modules must link the same foundation library. Independently linking
-static copies into multiple plugins creates separate global state. C linkage
-does not bridge incompatible C++ standard libraries: hosts and adapters must
-use compatible compiler, standard-library, runtime, and configuration ABIs.
-The 2.0.0 boundary uses `ARIA_ABI_VERSION == 2`.
+共享模块必须链接同一个基础库。独立地将静态副本链接到多个插件中会导致各自独立的全局状态。C链接无法桥接不兼容的C++标准库：宿主和适配器必须使用兼容的编译器、标准库、运行时和配置ABI。2.0.0边界使用`ARIA_ABI_VERSION == 2`。
 
 ### `aria-core`
 
-Header-only templates that build on a single **reactive dependency-graph**
-engine (see `aria/reactive/`):
+仅头文件模板，构建于单一**reactive dependency-graph**引擎（参见 `aria/reactive/`）：
 
-- `Property<T>` — a **source node**. Writes mark dependents dirty; reads
-  auto-register the active evaluation (Computed / Effect) as a dependent.
-- `Computed<T>` — a **derived node**. The body is a plain lambda with *no*
-  explicit dependency list; every Property read inside is tracked
-  automatically. Values are recomputed lazily on `get()`, cached until a
-  real value change invalidates the cache.
-- `Effect` — an **autorun observer**. Re-runs whenever any Property/Computed
-  it read last time changes. Returns a `Subscription` for lifetime control.
-- `Command<Args...>` — an invokable with a `CanExecute` predicate that
-  itself plugs into the reactive graph, so `enabled` bindings update
-  automatically as their dependencies change.
-- `ObservableList<T>` — fine-grained list change stream
-  (`Insert`/`Remove`/`ItemChanged`/`Reset`).
-- `Subscription` — a RAII handle (internally `shared_ptr<void>` with a
-  custom deleter) returned by every observer-adding API.
-- `Validator<T>` — declarative rule chains that reuse the same engine.
+- `Property<T>` — 一个**源节点**。写操作标记依赖项为脏；读操作会自动注册当前活动的评估（计算/效果）作为依赖项。
+- `Computed<T>` — 一个**派生节点**。其主体是一个没有显式依赖列表的普通 lambda；其中读取的每个 Property 都会自动跟踪。值在 `get()` 时按需重新计算，缓存直到实际值变化才失效。
+- `Effect` — 一个 **自动运行的观察者**。每当它上次读取的任何 Property/Computed 发生变化时重新运行。返回一个 `Subscription` 以控制生命周期。
+- `Command<Args...>` — 一个可调用对象，具有 `CanExecute` 预测条件，自身可插入到反应图中，因此 `enabled` 绑定会随着其依赖项的变化自动更新。
+- `ObservableList<T>` — 粗粒度列表变更流（`Insert`/`Remove`/`ItemChanged`/`Reset`）。
+- `Subscription` — 每个观察者添加 API 返回的 RAII 句柄（内部为带有自定义删除器的 `shared_ptr<void>`）。
+- `Validator<T>` — 声明式规则链，可复用同一引擎。
 
-The engine supports `reactive::batch([&]{ ... })` for grouping writes into
-one notification sweep, and `reactive::untracked([&]{ ... })` for reads
-that should *not* register a dependency edge.
+引擎支持 `reactive::batch([&]{ ... })` 用于将写操作分组到一次通知扫描中，并支持 `reactive::untracked([&]{ ... })` 用于不应注册依赖边的读操作。
 
 ### `aria-async`
 
-C++ coroutine support, with C++23 as the framework minimum. Built around a minimal `Task<T>` (lazy, single-shot,
-exception-safe), an `IExecutor` interface, and a `ThreadPoolExecutor`. The
-`schedule_on(executor)` awaitable lets you hop between threads with
-`co_await`.
+C++ 协程支持，以 C++23 为框架最低版本。构建于一个最小化的 `Task<T>`（惰性、单次、异常安全）、一个 `IExecutor` 接口和一个 `ThreadPoolExecutor` 之上。`schedule_on(executor)` awaitable 允许你通过 `co_await` 在线程间切换。
 
 ### `aria-runtime`
 
-Process-wide services compiled into **one** shared library:
-- `EventBus` — type-erased pub/sub (loose coupling between view-models)
-- `Container` — IoC singleton/transient/factory
-- `Dispatcher` — abstract main-thread runner (with portable
-  `SimpleDispatcher` for tests and console apps)
-- `Logger` — leveled logging with pluggable sink
+进程级服务编译进 **一个** 共享库：
+- `EventBus` — 类型擦除的发布/订阅模式（视图模型间松耦合）
+- `Container` — IoC 单例/瞬态/工厂
+- `Dispatcher` — 抽象主线程运行器（包含可移植的 `SimpleDispatcher` 用于测试和控制台应用）
+- `Logger` — 分级日志记录，支持可插拔的接收器
 
-Putting these in a shared library guarantees one instance per process even
-when the process loads multiple plug-ins.
+将这些放入共享库中可确保每个进程仅有一个实例，即使进程加载了多个插件。
 
 ### `aria-binding`
 
-Translates between view-models (Property/Command) and platform widgets via
-`IViewAdapter`. Each adapter implements a small set of read/write/observe
-operations; `BindingEngine` glues them to bind one-way and two-way.
+通过 `IViewAdapter` 在 view-model（Property/Command）和平台控件之间进行转换。每个适配器实现一组有限的读/写/观察操作；`BindingEngine` 将它们连接起来，实现单向和双向绑定。
 
-#### Adapter conformance & application wiring
+#### 适配器一致性与应用装配
 
-Qt6, AppKit and UIKit are all **production-grade adapters**:
+Qt6、AppKit 和 UIKit 都是 **生产级适配器**：
 
-* All three share the same internal shape — a `pimpl` `Impl` struct,
-  a per-view-per-kind `Bridge` cache (the per-`IView` map of native
-  ObjC delegates / target-action wrappers), and `aria::abi::SignalErased`
-  fan-out that lets every observer subscription detach via
-  `disconnect_via_weak`. ARC retention of bridging objects is anchored
-  on the `NSView*` / `UIView*` itself with `objc_setAssociatedObject`,
-  so adapter-side state lives exactly as long as the native widget.
-* `IView::~IView` calls `fire_destroy_()` while the native handle is
-  still live, which gives `BindingEngine` a deterministic moment to
-  drop the per-view subscription bucket before the storage is
-  reclaimed.
-* The `adapter_conformance` battery in
-  `modules/binding/include/aria/binding/testing/adapter_conformance.hpp`
-  is the single contract pinning all three adapters: 12 cases /
-  25 assertions covering text / bool / int / double two-way, click,
-  command + can_execute → enabled, view-destroy safety, and
-  feedback-loop suppression for converter-based bindings. Platform
-  conformance coverage belongs in tests rather than application demos.
-* [AriaTools](https://github.com/dqsjqian/AriaTools) is the flagship
-  cross-platform application for Qt, iOS, and Android (Web support is a
-  work in progress). It owns end-to-end application wiring, while this
-  repository keeps adapter contracts and minimal focused snippets.
-* Saturating int64/uint64 → int narrowing for native widgets that
-  top out at `int` (NSStepper, UIStepper, QSpinBox) lives in
-  `modules/binding/include/aria/binding/detail/numeric_saturate.hpp`
-  and is shared by all three adapters. On overflow the value is
-  clamped to `[INT_MIN, INT_MAX]` and **at most one**
-  `runtime::Logger::warn` entry is emitted per
-  `(op_label, direction)` tuple per process (per-dylib in SHARED
-  builds — adapter labels are namespaced `qt::*` / `appkit::*` /
-  `uikit::*` so dedup never collides across dylibs). Direction is
-  one of `over` / `under`; over- and under-flow on the same label
-  carry independent budgets. A hard cap of 256 distinct keys
-  protects against pathological label generation. Tests can call
-  `aria::binding::detail::reset_saturate_warning_dedup_for_testing()`
-  to re-arm the budget — production code must not.
+* 三者共享相同的内部结构——一个 `pimpl` `Impl` 结构体，一个针对每个视图类型的 `Bridge` 缓存（每个 `IView` 对应的原生 ObjC 委托 / 目标-动作包装器的映射），以及 `aria::abi::SignalErased` 分发机制，允许每个观察者订阅通过 `disconnect_via_weak` 解除绑定。ARC 对桥接对象的保留是通过 `objc_setAssociatedObject` 锚定在 `NSView*` / `UIView*` 自身上的，因此适配器端的状态生命周期与原生控件完全一致。
+* `IView::~IView` 在原生句柄仍处于活动状态时调用 `fire_destroy_()`，这为 `BindingEngine` 提供了一个确定性的时刻，在存储被回收之前丢弃每个视图的订阅桶。
+* `modules/binding/include/aria/binding/testing/adapter_conformance.hpp` 中的 `adapter_conformance` 测试套件是唯一一个约束所有三个适配器的契约：涵盖文本、布尔、整数、双精度浮点数双向绑定、点击、命令 + can_execute → 启用状态、视图销毁安全性和基于转换器绑定的反馈循环抑制的 12 个案例 / 25 个断言。平台兼容性覆盖应放在测试中，而非应用演示中。
+* [AriaTools](https://github.com/dqsjqian/AriaTools) 是 Qt、iOS 和 Android（Web 支持正在进行中）的旗舰跨平台应用，它拥有端到端的应用连接，而此仓库则保留适配器契约和最小化的聚焦代码片段。
+* NSStepper、UIStepper、QSpinBox 等原生控件只接受 `int`。三个适配器共用 `modules/binding/include/aria/binding/detail/numeric_saturate.hpp`，将 int64/uint64 饱和转换为 int。越界时将值限制在 `[INT_MIN, INT_MAX]` 内，每个进程的每个 `(op_label, direction)` 组合**最多记录一次** `runtime::Logger::warn`。共享构建按动态库计数，标签分别以 `qt::*`、`appkit::*`、`uikit::*` 为前缀，跨库去重不会冲突。方向为 `over` 或 `under`，同一标签的上溢和下溢独立计数。不同键的数量上限为 256，防止异常生成大量标签。测试可调用 `aria::binding::detail::reset_saturate_warning_dedup_for_testing()` 重置计数，生产代码禁止调用。
 
-#### HTTP adapter (`modules/adapters/http`)
+#### HTTP 适配器（`modules/adapters/http`）
 
-The HTTP adapter (`aria::adapters::http::HttpAdapter`) is structurally
-the same as Qt/AppKit/UIKit — same `IView` and `IViewAdapter` contract
-— but the "native handle" it wraps is a logical string id, not a
-widget pointer. State pushed through the `IViewAdapter` setter API
-fans out via Server-Sent Events to every connected browser; inbound
-REST requests dispatch back into the registered observer callbacks
-the same way Qt's `editingFinished` does.
+HTTP 适配器（`aria::adapters::http::HttpAdapter`）在结构上与Qt/AppKit/UIKit相同——相同的`IView`和`IViewAdapter`契约——但其封装的“原生句柄”是一个逻辑字符串ID，而非窗口小部件指针。通过`IViewAdapter`设置器API推送的状态会通过服务器发送事件（Server-Sent Events）广播到每个已连接的浏览器；进入的REST请求会以与Qt的`editingFinished`相同的方式分发到已注册的观察者回调。
 
-The implementation is intentionally compact: the HTTP/1.1 + SSE server
-is provided by the vendored single-header [cpp-httplib]
-(`third_party/cpp-httplib/httplib.h`, MIT) and all JSON encode/decode by
-the vendored single-header [nlohmann::json]
-(`third_party/nlohmann_json/`, MIT). Both are header-only and committed
-into the tree, so enabling the adapter adds **no new external
-build-system dependency** beyond what already ships in `third_party/`
-(HTTPS additionally builds the vendored OpenSSL when
-`ARIA_HTTP_ENABLE_TLS=ON`). What aria *owns* lives in a single
-`http_adapter.cpp`: the wire protocol, the view registry + shadow state,
-subscription dispatch, and the SSE fan-out across connected clients. The
-browser side is a vanilla-ESM SDK
-(`modules/adapters/http/web-sdk/aria_client.js`) that works in any
-modern browser without a build step.
+实现有意保持简洁：HTTP/1.1 + SSE 服务器由嵌入的单头文件 [cpp-httplib]（`third_party/cpp-httplib/httplib.h`，MIT）提供，所有 JSON 编码/解码由嵌入的单头文件 [nlohmann::json]（`third_party/nlohmann_json/`，MIT）完成。两者均为头文件仅模式，并已提交至仓库，因此启用适配器不会引入除 `third_party/` 中已存在的依赖之外的**新的外部构建系统依赖**（HTTPS 在 `ARIA_HTTP_ENABLE_TLS=ON` 时还会构建嵌入的 OpenSSL）。aria *拥有的* 逻辑位于单一 `http_adapter.cpp` 中：包括网络协议、视图注册表 + 阴影状态、订阅分发以及 SSE 跨连接客户端的广播。浏览器端是一个标准 ESM SDK（`modules/adapters/http/web-sdk/aria_client.js`），可在任何现代浏览器中运行，无需构建步骤。
 
-This adapter is the **right shape for "C++ stays on a server, browser
-is a thin client"** — desktop apps with a web admin panel, headless
-services with a debug UI, local debug dashboards. Aria does not ship a
-browser-resident C++ runtime. See
-[HTTP and SSE](guide/adapters/http.md) for the current protocol and a compiled example.
+此适配器是 **"C++ 保留在服务器端，浏览器作为瘦客户端"** 的理想选择 —— 适用于带有网络管理面板的桌面应用、带有调试用户界面的无头服务、本地调试仪表盘。Aria 不提供浏览器端的 C++ 运行时。参见 [HTTP 和 SSE](guide/adapters/http.md) 以获取当前协议和一个编译示例。
 
-## Subscription safety
+## 订阅安全
 
-A common bug in observer-based frameworks is calling `unsubscribe()` after
-the publisher has been destroyed. aria prevents this by design:
+观察者框架中常见的错误是在发布者被销毁后调用 `unsubscribe()`。aria 通过设计防止了这种情况的发生：
 
 ```
 Subscription  =  std::shared_ptr<void>   (with custom deleter)
 ```
 
-The shared handle **owns its disconnect action**. Dropping the handle calls
-the deleter, which itself only touches the publisher through a
-`std::weak_ptr` — so if the publisher is already gone, disconnect is a
-no-op. There is no type-erased pointer chasing and no risk of
-use-after-free.
+共享句柄**拥有其断开连接的操作**。丢弃句柄会调用删除器，而删除器仅通过一个 `std::weak_ptr` 来接触发布者——因此如果发布者已经不存在，断开连接操作将无效果。没有类型擦除的指针追逐，也没有使用后释放的风险。
 
-This is verified by the unit test `Property: subscription survives Property
-destruction`.
+此由单元测试 `Property: subscription survives Property destruction` 验证。
 
-## Threading model
+## 线程模型
 
-aria is not monolithic in its concurrency story — different subsystems
-make different trade-offs, and the division is deliberate:
+Aria 在并发处理上并非一统而治 —— 不同子系统采取了不同的权衡策略，这种划分是有意为之的：
 
-### Reactive graph (`Property` / `Computed` / `Effect`) — single-threaded
+### 响应式图（`Property` / `Computed` / `Effect`） — 单线程
 
-The reactive engine runs on exactly **one** "graph thread", typically
-the UI thread of your application.
+响应式引擎运行在**恰好一个**“graph thread”上，通常是你的应用程序的UI线程。
 
-- `get()` / `set()` / `mutate()` assert they are on the graph thread;
-  debug builds fire an assertion on violation.
-- No locks are taken on the hot path: reads and writes touch the graph
-  directly, and `reactive::batch([&]{ ... })` coalesces nested writes
-  into a single flush at the outermost boundary.
-- `reactive::untracked([&]{ ... })` reads a value without registering
-  a dependency edge.
+- `get()` / `set()` / `mutate()` 断言它们在图线程上；调试构建在违反时触发断言。
+- 热路径上不加锁：读写直接作用于 graph，且 `reactive::batch([&]{ ... })` 将嵌套写入合并为一次在最外层边界刷新。
+- `reactive::untracked([&]{ ... })` 读取一个值而不注册依赖边。
 
-To update a Property from a background thread, marshal through the
-runtime's `Dispatcher`:
+从后台线程更新一个 Property 时，需通过运行时的 `Dispatcher` 进行 marshal。
 
 ```cpp
 pool.submit([dispatcher]{
@@ -273,7 +152,7 @@ pool.submit([dispatcher]{
 });
 ```
 
-The `aria-async` coroutine helpers make this even cleaner:
+`aria-async` 协程辅助工具使这一过程更加简洁：
 
 ```cpp
 co_await schedule_on(pool);               // background work
@@ -282,315 +161,162 @@ co_await schedule_on(main_dispatcher);    // hop to UI / graph thread
 my_property = r;
 ```
 
-### Fire-and-forget signals — thread-safe
+### 无需等待返回的信号 — 线程安全
 
-(`ObservableList`, `EventBus`, Command's `CanExecuteSignal`.)
+(`ObservableList`, `EventBus`, Command 的 `CanExecuteSignal`。)
 
-These live outside the reactive graph and have always been free to
-cross threads. Their internal `abi::SignalErased` takes a brief
-unique-lock for emit/connect/disconnect, but **observer callbacks are
-invoked without holding any publisher lock**, so handlers can touch
-the publisher (or any other signal) without deadlock.
+这些位于反应图之外，始终可以跨线程使用。它们内部的 `abi::SignalErased` 在发出、连接或断开时会短暂独占锁，但 **观察者回调在不持有发布者锁的情况下被调用**，因此处理程序可以安全地访问发布者（或任何其他信号）而不会发生死锁。
 
-> **Command predicate still runs on the graph thread.** The
-> `CanExecuteSignal` itself is thread-safe and can be observed from
-> anywhere, but the predicate installed in a `Command<>` reads
-> `Property` / `Computed` values, so the internal `Effect` that
-> auto-tracks it must fire on the graph thread. In practice this is
-> automatic: the reactive graph is single-threaded, so the Effect
-> runs wherever writes to its upstream Properties happen — which is
-> exactly where the docs require them to happen.
+> **命令谓词仍然在图线程上运行。** The `CanExecuteSignal` 本身是线程安全的，可以从任何地方观察到，但是安装在 `Command<>` 中的谓词读取 `Property` / `Computed` 值，因此必须在图线程上触发内部的 `Effect` 自动跟踪。实际上这是自动完成的：响应式图是单线程的，因此 Effect 的运行位置与写入其上游 Properties 的位置相同 —— 这正是文档要求它们发生的位置。
 
-`ObservableList<T>` in particular uses `std::shared_mutex` internally
-so snapshots, lookups, and mutations are safe from any thread. It is
-deliberately **not** a reactive-graph node: a collection-level change
-notification is coarser than the per-value versioning the graph uses,
-and the lock-based model composes naturally with the async runtime.
+`ObservableList<T>` 特别使用 `std::shared_mutex` 内部实现，因此快照、查找和修改操作在任何线程上都是安全的。它有意**不是**一个反应图节点：集合级别的变更通知比图所使用的每个值的版本控制要粗略，且基于锁的模型能自然地与异步运行时组合。
 
-## ABI stability scope
+## ABI 稳定性范围
 
-The "ABI stable" promise in the README applies to a specific set of
-boundaries, not to every type in the repo:
+README 中的 "ABI stable" 承诺适用于特定的一组边界，而非仓库中的每个类型：
 
-| Layer / symbol                                 | ABI status |
-|------------------------------------------------|-----------|
-| `aria-abi` (`SignalErased`, version metadata)  | stable within a major version |
-| `aria-runtime` non-template exports (`EventBus`, `Container`, `Dispatcher`, `Logger`) | stable within a major version |
-| `aria-binding` non-template exports (`BindingEngine` type-erased parts, `IViewAdapter` vtable) | stable within a major version |
-| `aria-core` templates (`Property<T>`, `Computed<T>`, `Command<...>`, `ObservableList<T>`) | **source-compatible**, not binary-stable — they are instantiated in the user's TU |
-| `IView` base class (data members `destroy_signal_`, `fired_`) | tied to `aria-binding`; adapters recompiled with a new binding release are expected |
+| 层 / 符号 | ABI 状态 |
+| ------------------------------------------------ | ----------- |
+| `aria-abi` (`SignalErased`, 版本元数据) | 在同一个主版本内保持稳定 |
+| `aria-runtime` 非模板导出（`EventBus`，`Container`，`Dispatcher`，`Logger`） | 在同一个主版本内保持稳定 |
+| `aria-binding` 非模板导出（`BindingEngine` 类型擦除部分，`IViewAdapter` 虚函数表） | 在同一个主版本内保持稳定 |
+| `aria-core` 模板（`Property<T>`，`Computed<T>`，`Command<...>`，`ObservableList<T>`） | **源码兼容**，不保证二进制稳定，因为模板在使用方的翻译单元中实例化 |
+| `IView` 基类（数据成员 `destroy_signal_`，`fired_`） | 绑定至 `aria-binding`；使用新绑定版本重新编译的适配器预期被接受 |
 
-In other words: if you ship a plug-in that only talks through
-`aria-runtime` / `aria-binding` **vtables** and ABI handles, it can
-continue to work across minor upgrades. If you ship a plug-in that
-inlines `Property<T>` or derives from `IView` in its own DLL, treat
-every minor release as a rebuild boundary.
+换句话说：如果你发布一个插件，它仅通过 `aria-runtime` / `aria-binding` 的 **vtables** 和 ABI 句柄进行通信，那么它可以在小版本升级后继续工作。如果你发布的插件在其自己的 DLL 中内联 `Property<T>` 或继承自 `IView`，则应将每个小版本发布视为一次重建边界。
 
-## Memory ownership
+## 内存所有权
 
-The ownership rules divide along the same lines as the threading model.
+所有权规则的划分方式与线程模型相同。
 
-### Reactive graph (`Property`, `Computed`, `Effect`)
+### 响应式图（`Property`，`Computed`，`Effect`）
 
-Dependencies between nodes are held as **intrusive doubly-linked edges**
-(`reactive::Edge`), not as reference-counted handles. A `Subscription`
-returned from `Property::on_changed` / `Effect::into_subscription` /
-`Computed::bind` is a `shared_ptr` to the Reaction node; dropping the
-handle destroys the node, which in turn detaches every edge in O(deps).
-Because edges are intrusive, the publisher never owns the subscriber and
-vice-versa — there are no reference cycles to leak.
+节点之间的依赖关系通过**侵入式双向链表边**(`reactive::Edge`)来维护，而不是通过引用计数句柄。由`Property::on_changed` / `Effect::into_subscription` / `Computed::bind`返回的`Subscription`是一个指向Reaction节点的`shared_ptr`；当句柄被丢弃时，节点会被销毁，从而以O(deps)的时间复杂度断开所有边。由于边是侵入式的，发布者永远不会拥有订阅者，反之亦然——因此不会出现内存泄漏的引用环。
 
-### Signal-backed events (`ObservableList`, `EventBus`, `Command::CanExecuteSignal`)
+### 基于信号的事件（`ObservableList`，`EventBus`，`Command::CanExecuteSignal`）
 
-These use the ABI-stable `abi::SignalErased`, whose control block is a
-`shared_ptr`. A `Subscription` keeps only a `weak_ptr` to that control
-block:
+这些使用 ABI 稳定的 `abi::SignalErased`，其控制块是一个 `shared_ptr`。一个 `Subscription` 仅保留对该控制块的 `weak_ptr`：
 
-- If the publisher is still alive when the Subscription is dropped, the
-  slot is removed from the signal.
-- If the publisher is already gone, the weak lock fails and disconnect is
-  a silent no-op — no use-after-free.
+- 如果发布者在订阅被丢弃时仍然存活，该槽函数将从信号中移除。
+- 如果发布者已经不存在，弱锁将失败，断开连接是一个静默无操作——不会出现使用后释放的错误。
 
-`ObservableList<T>` in particular holds `shared_ptr<T>` for its elements
-and creates per-item subscriptions whose handlers also go through the
-same weak-handle dance, so a destroyed list never leaks dangling slots
-on its items.
+`ObservableList<T>` 特别地为它的元素持有 `shared_ptr<T>`，并且为每个元素创建订阅，其处理程序也通过相同的弱句柄机制，因此一个被销毁的列表永远不会在它的元素上泄露悬空的槽。
 
-Taken together these rules guarantee:
+综合以上规则，可以保证：
 
-- **No cycles** — subscriptions never own the publisher.
-- **No use-after-free** — disconnect is always weak-guarded.
-- **No races on the control block** — refcounting is intrinsically
-  thread-safe.
+- **无循环** — 订阅者永远不会拥有发布者。
+- **无使用后释放** — 断开连接始终由弱防护机制保护。
+- **控制块无竞态** — 引用计数本质上是线程安全的。
 
-### Binding-engine lifetimes
+### 绑定引擎的生命周期
 
-`BindingEngine` sits between the feature side (`Property`, `Command`)
-and the platform view side (`IView`). It takes responsibility for one
-of those two sides only:
+`BindingEngine` 位于功能侧（`Property`，`Command`）和平台视图侧（`IView`）之间。它仅负责这两个侧之一的责任：
 
-- **View lifetime is handled by the engine.** Every `bind_*` call
-  routes its subscriptions through a per-view bucket; when
-  `IView::on_destroy` fires, the bucket is cleared and the map entry
-  erased, so no later `prop.on_changed` callback ever dereferences a
-  dead view. Destroying the engine releases every bucket in one shot.
-- **Source lifetime is handled by the caller.** The engine captures
-  `Property` and `Command` by reference. Keep the feature alive until
-  the host calls `engine.clear()` or destroys its engine. Declare the engine
-  after its sources so reverse member destruction disconnects it first.
-  Never require an engine just to execute a command.
+- **视图的生命周期由引擎管理。** 每个 `bind_*` 调用会将其订阅通过每个视图的桶进行路由；当 `IView::on_destroy` 触发时，该桶会被清空且映射条目被删除，因此之后的 `prop.on_changed` 回调不会再引用已销毁的视图。销毁引擎会一次性释放所有桶。
+- **源生命周期由调用者管理。** 引擎通过引用捕获 `Property` 和 `Command`。在宿主调用 `engine.clear()` 或销毁其引擎之前，保持特性存活。在它的源之后声明引擎，以便反向成员销毁会先断开连接。绝不应仅仅为了执行命令而要求引擎。
 
-## Future work
+## 维护范围
 
-Expansion follows the concrete-consumer triggers in the [roadmap](ROADMAP.md):
+扩展遵循 [维护策略](ROADMAP.md) 中的具体消费者触发器：
 
-- Swift/SwiftUI integration when a consumer justifies validating C++ interop
-  or Objective-C++ bridging against Aria's templates, callbacks, and coroutines.
-- Reflection-based auto-binding when standard C++ reflection is available
-  across supported toolchains and a concrete consumer needs it.
+- Swift/SwiftUI 集成当消费者需要将 C++ 互操作或 Objective-C++ 桥接验证对抗 Aria 的模板、回调和协程时。
+- 基于反射的自动绑定，当标准 C++ 反射在支持的工具链中可用且具体消费者需要时。
 
-## ABI Stability Policy
+## ABI 稳定性策略
 
-Aria is split across modules with deliberately different stability
-contracts. The short version:
+Aria 被拆分为具有故意不同稳定性契约的模块。简而言之：
 
 | Module | Surface | Stability |
-|---|---|---|
-| `aria-abi`     | C-style header (`aria/abi/*.hpp`), no templates | **True ABI**: stable across minor versions, breaks only on a major bump. The macro `ARIA_ABI_VERSION` is the source of truth. |
-| `aria-runtime` | Non-template runtime services (Container, Dispatcher, Logger, EventBus glue) | **True ABI**: stable like `aria-abi`. The dynamic library can be replaced under a consumer at install time. |
-| `aria-binding` | `BindingEngine`, `IViewAdapter`, `IView` (non-template) | **True ABI**: stable like `aria-abi` / `aria-runtime`. |
-| `aria-core`    | `Property<T>`, `Computed<T>`, `Command<...>`, `ObservableList<T>`, `FilteredList<T>`, `SortedList<T>`, `MappedList<S,T>`, reactive graph internals | **Source-only**: every header is compiled into the consumer's translation unit; the symbols emitted are mangled by `T` and live in the consumer binary. *No* binary compatibility across builds is offered or required. |
-| `aria-async`   | `Task<T>`, `AsyncCommand<R, Args...>`, `with_timeout`, `retry*`, `CancellationToken` | **Source-only**, same reasoning. |
-| `aria-adapters-*` | Qt6 / AppKit / UIKit glue | **Source-only** at the moment. AppKit / UIKit modules ship as INTERFACE / OBJECT targets (compiled inside the consumer Xcode app); all three adapters are production-grade and pinned under the same `adapter_conformance` battery. A future packaging change may move them behind `aria-binding`'s ABI line once Windows DLL parity is needed. |
+| --- | --- | --- |
+| `aria-abi` | C风格头文件（`aria/abi/*.hpp`），不使用模板 | **真ABI**：在小版本间保持稳定，仅在主版本升级时发生更改。宏 `ARIA_ABI_VERSION` 是权威来源。 |
+| `aria-runtime` | 非模板运行时服务（Container，Dispatcher，Logger，EventBus 粘合代码） | **True ABI**: 稳定如 `aria-abi`。动态库可以在消费者安装时被替换。 |
+| `aria-binding` | `BindingEngine`，`IViewAdapter`，`IView`（非模板） | **True ABI**: 稳定如 `aria-abi` / `aria-runtime`。 |
+| `aria-core` | `Property<T>`，`Computed<T>`，`Command<...>`，`ObservableList<T>`，`FilteredList<T>`，`SortedList<T>`，`MappedList<S,T>`，reactive graph 内部实现 | **仅源码提供**：每个头文件被编译到消费者翻译单元中；发出的符号被 `T` 拓展并存在于消费者二进制文件中。*不* 提供或要求不同构建之间的二进制兼容性。 |
+| `aria-async` | `Task<T>`, `AsyncCommand<R, Args...>`, `with_timeout`, `retry*`, `CancellationToken` | **源码仅提供**，相同推理。 |
+| `aria-adapters-*` | Qt 6、AppKit 和 UIKit 的接入代码 | 目前**仅提供源码**。AppKit 和 UIKit 模块以 INTERFACE / OBJECT 目标分发，由使用方的 Xcode 应用编译。三个适配器均可用于生产，并接受同一套 `adapter_conformance` 测试。以后若需与 Windows DLL 保持一致，可以调整打包方式，将它们纳入 `aria-binding` 的 ABI 范围。 |
 
-### What "ABI stable" means concretely
+### ABI 稳定的具体条件
 
-A consumer that links against `libaria_runtime.X.dylib` can be
-upgraded to `libaria_runtime.Y.dylib` (where `X` and `Y` share a
-major version) without recompiling, provided:
+使用 `libaria_runtime.X.dylib` 链接的消费者可以升级到 `libaria_runtime.Y.dylib`（其中 `X` 和 `Y` 具有相同的主版本号），无需重新编译，前提是：
 
-* No virtual function in an exported class has changed signature or
-  ordering.
-* No struct exported by an `aria-abi` / `aria-runtime` /
-  `aria-binding` header has changed layout.
-* No symbol previously exported has been removed.
+* 导出类中的虚函数没有改变签名或顺序。
+* 没有由 `aria-abi` / `aria-runtime` / `aria-binding` 头文件导出的结构体的布局发生改变。
+* 没有先前导出的符号被移除。
 
-How this is checked today
+如何验证兼容性
 ------------------------
 
-The macOS CI job builds the pinned `v3.4.2` baseline and the candidate
-with the same compiler and Qt installation. `.github/scripts/check-exports.py`
-rejects missing libraries, empty symbol tables or removed exports from
-`abi`, `runtime`, `binding`, `i18n` and `qt6`. Additions are allowed.
+macOS CI 使用相同的编译器和 Qt 安装，分别构建基线版本 `v3.4.2` 和候选版本。检查脚本 `.github/scripts/check-exports.py` 允许新增符号；如果缺少库、符号表为空，或 `abi`、`runtime`、`binding`、`i18n`、`qt6` 中有已导出的符号被移除，检查就会失败。
 
-The `abi-smoke` job separately exercises real shared-library boundaries for
-`IProperty<T>` and the reactive graph. Installed consumers check the loaded
-library with `aria::abi::abi_matches_headers()` and `runtime_version_string()`.
-Symbol preservation is necessary, not sufficient: changes to virtual slot
-order, object layout and calling conventions still require explicit review.
+`abi-smoke` 任务单独测试 `IProperty<T>` 和反应图的真实共享库边界。已安装的消费者使用 `aria::abi::abi_matches_headers()` 和 `runtime_version_string()` 检查加载的库。符号保留是必要的，但不充分：对虚函数槽顺序、对象布局和调用约定的更改仍需显式审查。
 
-The layout guarantee also assumes a consumer built with the same compiler and
-standard library as the library itself — `IViewAdapter`'s virtual signatures
-pass `std::string` and `std::function` by value, so a mixed-stdlib link is
-outside the promise regardless of ABI version.
+布局保证还假设消费者是使用与库本身相同的编译器和标准库构建的 —— `IViewAdapter` 的虚函数签名将 `std::string` 和 `std::function` 以值传递，因此无论 ABI 版本如何，混合标准库链接都超出了保证范围。
 
-Source-only modules (`aria-core`, `aria-async`, `aria-adapters-*`) are exempt
-— their symbols recompile inside each consumer.
+仅包含源代码的模块（`aria-core`，`aria-async`，`aria-adapters-*`）除外——它们的符号会在每个消费者中重新编译。
 
-### When you SHOULD care
+### 何时需要关心 ABI
 
-* Building Aria as a shared library and shipping the .dylib /
-  .so / .dll separately from the application binary.
-* Plug-ins that load adapter implementations at runtime via
-  `dlopen`. (Plug-in surface = `IViewAdapter` + the runtime / abi
-  modules. The plug-in itself can use `aria-core` freely *inside*
-  its own translation unit; that does not cross the ABI boundary.)
+* 将 Aria 构建为共享库，并将 .dylib / .so / .dll 与应用程序二进制文件分开分发。
+* 插件通过 `dlopen` 在运行时加载适配器实现。（插件接口 = `IViewAdapter` + 运行时 / ABI 模块。插件自身可以在其自身的翻译单元内自由使用 `aria-core`，这并不跨越 ABI 边界。）
 
-### When you SHOULD NOT care
+### 何时不必关心 ABI
 
-* Static linking the entire framework into a single executable.
-* Statically linking `aria-core` for `Property<MyDomainType>` —
-  the compiler will inline and template-instantiate everything in
-  your TU; "ABI" is irrelevant.
+* 静态链接整个框架到一个单独的可执行文件中。
+* 静态链接 `aria-core` 用于 `Property<MyDomainType>` — 编译器会将你 TU 中的所有内容内联并模板实例化；"ABI" 是无关的。
 
 ### IProperty
 
-A type-erased `IProperty` virtual interface (`get_any` / `set_any` /
-`subscribe_any` / `type`) lets plug-ins observe and mutate
-`Property<T>` instances without sharing the concrete `T`.
-`aria::Property<T>` inherits from `aria::IProperty` and
-implements all four virtuals; the cost is one virtual call plus a
-`std::any` round-trip per access.
+一种类型擦除的 `IProperty` 虚拟接口（`get_any` / `set_any` / `subscribe_any` / `type`）允许插件观察和修改 `Property<T>` 实例，而无需共享具体的 `T` 类型。`aria::Property<T>` 继承自 `aria::IProperty` 并实现了所有四个虚函数；每次访问的代价是一个虚函数调用和一次 `std::any` 的转换。
 
-The cost numbers (Apple Silicon, -O3, single-threaded
-`bench_iproperty`):
+成本数值（Apple Silicon，-O3，单线程 `bench_iproperty`）：
 
-| Operation                              | ns/op |
-|----------------------------------------|-------|
-| `Property<int>::peek()`                | ~0.3  |
-| `Property<int>::get()`                 | ~1.4  |
-| `IProperty::get_any() + any_cast<int>` | ~6.0  |
-| `Property<int>::set(i)`                | ~180  |
-| `IProperty::set_any(any{i})`           | ~187  |
+| 操作 | ns/op |
+| ---------------------------------------- | ------- |
+| `Property<int>::peek()` | ~0.3 |
+| `Property<int>::get()` | ~1.4 |
+| `IProperty::get_any() + any_cast<int>` | ~6.0 |
+| `Property<int>::set(i)` | ~180 |
+| `IProperty::set_any(any{i})` | ~187 |
 
-Type erasure adds ~5-7 ns over the template path on get / set for
-trivially-copyable payloads (the int payload fits in `std::any`'s
-SBO). Larger payload types pay for an additional heap allocation
-when `std::any` spills out of its SBO. Either way, template-direct
-should still be preferred in hot paths inside the host module;
-plug-in / RPC / live-binding boundaries are the right place to pay
-the type-erasure cost.
+类型擦除在获取/设置可复制的负载时，相比模板路径会增加约5-7纳秒（对于可复制的负载，如int类型，可放入`std::any`的栈缓冲区SBO中）。较大的负载类型在`std::any`超出其SBO时需要额外的堆分配。无论如何，在宿主模块内部的热点路径中，仍应优先使用模板直接方式；插件/远程过程调用/实时绑定的边界才是支付类型擦除代价的合适位置。
 
-A cross-dylib smoke test (load a plug-in and operate on its
-`IProperty*` from the host) is **not** shipped today. It is gated
-on a real plug-in driver appearing — without one, building the
-necessary CI matrix to validate libc++ ↔ libstdc++ ABI parity is
-all cost and no signal. The interface is fully usable inside a
-single binary today; cross-dylib will land when there is a real
-customer for it.
+一个跨动态库的烟雾测试（加载一个插件并在主机上对其 `IProperty*` 进行操作）**并未**随今天一同发布。它依赖于一个真实的插件驱动程序出现 —— 没有这个，构建必要的 CI 矩阵以验证 libc++ ↔ libstdc++ ABI 一致性将只是成本而无收益。目前该接口在单个二进制文件中已完全可用；跨动态库功能将在有真实需求时推出。
 
-The header lives at `modules/core/include/aria/i_property.hpp`;
-the implementation is inline in
-`modules/core/include/aria/reactive/property.hpp`; the bench is
-`benchmark/bench_iproperty.cpp`; the tests are
-`modules/core/tests/test_i_property.cpp`.
+头文件位于 `modules/core/include/aria/i_property.hpp`；实现内联在 `modules/core/include/aria/reactive/property.hpp`；基准测试为 `benchmark/bench_iproperty.cpp`；测试文件为 `modules/core/tests/test_i_property.cpp`。
 
-## Coroutine race model
+## 协程竞速模型
 
-`aria-async` ships several awaitable combinators that resolve the
-parent coroutine from one of multiple signaller paths:
+`aria-async` 提供了多个可等待的组合器，用于从多个信号发送路径中解析父协程：
 
 | Combinator | Signallers |
-|---|---|
-| `with_timeout(..., OnTimeout::Cancel)` | inner coroutine (cooperative; deadline only flips a token) |
-| `with_timeout(..., OnTimeout::Fail)`   | inner coroutine **vs** deadline timer |
-| `when_any(...)`                        | N input tasks, first wins |
-| `when_any_cancellable(...)`            | N factories receiving tokens; winner cancels losers |
+| --- | --- |
+| `with_timeout(..., OnTimeout::Cancel)` | 内协程（协作式；期限仅翻转令牌） |
+| `with_timeout(..., OnTimeout::Fail)` | 内协程 **vs** 截止时间定时器 |
+| `when_any(...)` | N个输入任务，先到先得 |
+| `when_any_cancellable(...)` | N个工厂接收令牌；胜者取消失败者 |
 
-All race-style combinators share a single primitive — `detail::RaceSlot<R>`
-in `modules/async/include/aria/async/detail/race_slot.hpp` — and a
-**two-phase publication protocol** (hardened after a peer-review
-found a publication race in the original single-atomic design):
+所有竞态风格的组合子共享一个基本原语 —— `detail::RaceSlot<R>` 在 `modules/async/include/aria/async/detail/race_slot.hpp` 中定义 —— 以及一个 **两阶段发布协议**（在同行评审发现原始单原子设计中存在发布竞态后进行了强化）：
 
-1. **Phase 1 — CLAIM (writer-resource CAS).** Each signaller calls
-   `slot.try_claim(code)`; the CAS targets a private `claimed_`
-   atomic that the parent NEVER observes. Only the first signaller
-   to flip it wins the writer slot. Late signallers silently drop.
-2. **Phase 2 — WRITE then PUBLISH (winner-only, ordered).** The
-   winner populates `slot.result` (a
-   `std::variant<monostate, value, exception_ptr>`) and
-   `slot.winner_index`, **then** calls `slot.publish(code)`, which
-   release-stores the same code into the parent-observed `winner_`
-   atomic. The parent's `await_ready` / `await_suspend` acquire-load
-   `winner_`; observing a non-zero value synchronises-with the
-   release-store and guarantees `result` is fully written.
-3. **Phase 3 — RESUME (mu_-serialised handle handoff).** The winner
-   finally calls `notify_winner_resume()`, which under `mu_` reads
-   `parent_handle` and resumes (or no-ops if the parent has not yet
-   stored its handle — the parent's `await_suspend` tail re-checks
-   `winner_` under `mu_` and skips suspension).
+1. **第一阶段 —— 声明（写入者-资源CAS）。** 每个通知者调用 `slot.try_claim(code)`；CAS的目标是一个私有的 `claimed_` 原子变量，父线程从未观察过。只有第一个翻转该变量的通知者获得写入权限。后续的通知者将静默丢弃。
+2. **第二阶段 —— 写入然后发布（仅胜者，有序）。** 胜者填充 `slot.result`（一个 `std::variant<monostate, value, exception_ptr>`）和 `slot.winner_index`，**然后** 调用 `slot.publish(code)`，该函数将相同的 code 以释放存储的方式写入父线程观察的 `winner_` 原子变量。父线程的 `await_ready` / `await_suspend` 以获取加载的方式读取 `winner_`；观察到非零值会与释放存储同步，并保证 `result` 已完全写入。
+3. **第三阶段 — 恢复（mu_-序列化句柄传递）。** 获胜者最终调用 `notify_winner_resume()`，在 `mu_` 下读取 `parent_handle` 并恢复（如果父节点尚未存储其句柄则不执行任何操作——父节点的 `await_suspend` 尾部会在 `mu_` 下重新检查 `winner_` 并跳过挂起）。
 
-Why two atomics instead of one: the original protocol stored the
-winner code BEFORE `result` was written, so a parent observing
-`winner_ != 0` via `await_ready()` (which does NOT take `mu_`) could
-rush into `await_resume()` and read an unpublished `result` — UB.
-Splitting into "claim" (writer-resource lock, internal) and "winner /
-published" (release-store AFTER result is written, parent-observed
-under acquire) closes the window without changing the public awaiter
-API.
+为什么需要两个原子变量？旧协议先记录胜出者，再写入 `result`。父协程通过不获取 `mu_` 的 `await_ready()` 看到 `winner_ != 0` 后，可能立刻进入 `await_resume()`，读取尚未发布的 `result`，导致未定义行为。现在分为两步：先在内部争取唯一写入权；写完结果后再以 release 语义发布胜出者，由父协程以 acquire 语义读取。这样既消除了竞态窗口，也不改变公开的等待器接口。
 
-`mu_` does NOT serialise result publication — that is handled by
-acquire/release on `winner_`. `mu_` serialises the orthogonal
-handle-handoff race so exactly one of {publisher.resume,
-parent.skip-suspend} fires.
+`mu_` 不对结果发布进行序列化 —— 这由 `winner_` 上的 acquire/release 处理。`mu_` 序列化了相互独立的句柄交接竞态，因此恰好有一个 {publisher.resume, parent.skip-suspend} 会被触发。
 
-`await_suspend` returns `false` (skip suspension) whenever it
-re-checks `winner_` under `mu_` and finds the slot already published.
-This is the standard C++ coroutine-protocol opt-out for "the work
-is already done; do not park me".
+`await_suspend` 在重新检查 `winner_` 下的 `mu_` 并发现槽位已被发布时返回 `false`（跳过挂起）。这是标准 C++ 协程协议中用于“工作已完成；不要挂起我”的退出机制。
 
-### `when_all` is NOT race-style
+### `when_all` 不是竞速类
 
-`when_all` waits for ALL inputs to complete and lacks a winner CAS.
-Its `await_suspend` publishes the parent handle through an atomic
-(`detail::WhenAllParentHandle`, a `std::atomic<void*>` with
-release-store / acquire-load) *before* spawning any driver. Drivers
-load the handle only after the `remaining_` atomic counter hits zero,
-so even a synchronously-completing single-task `when_all(...)` observes
-the published handle. Because the handle now lives in an atomic, the
-handoff is TSan-clean and its correctness no longer depends on the
-ordering of the two halves of `await_suspend` — the store-before-spawn
-order is retained purely as an optimisation.
+`when_all` 等待所有输入完成且不包含胜者 CAS。其 `await_suspend` 通过一个原子操作（`detail::WhenAllParentHandle`，一个 `std::atomic<void*>`，使用 release-store / acquire-load）发布父句柄，该操作在启动任何驱动之前执行。驱动仅在 `remaining_` 原子计数器减至零后才加载该句柄，因此即使是一个同步完成的单任务 `when_all(...)` 也会观察到已发布的句柄。由于句柄现在存在于原子变量中，该传递过程在 TSan 下是干净的，其正确性不再依赖于 `await_suspend` 两个部分的顺序——store-before-spawn 的顺序仅作为优化保留。
 
-### What this primitive does NOT solve
+### 这个基本操作并未解决的问题
 
-* **Non-cooperative inner work in `OnTimeout::Fail`**. The inner
-  coroutine continues running detached after the timer wins.
-  RaceSlot guarantees the parent is unblocked promptly and the
-  late inner result is not delivered, but it cannot kill an
-  uncooperative inner — that is a fundamentally cooperative
-  property of the inner work.
-* **`OnTimeout::Cancel` + no-token factory is observe-only.** When
-  the factory does not accept a `CancellationToken`, the timer has
-  no channel to ask the inner work to stop. Combined with the
-  default `OnTimeout::Cancel`, the deadline can only OBSERVE the
-  inner outcome and re-label it as `TimeoutError` AFTER the inner
-  work finishes naturally — the caller does NOT get a prompt
-  timeout. For real fail-fast deadlines, either pass a
-  token-accepting factory (so the inner can cooperatively unwind)
-  or use `OnTimeout::Fail`. This combination is preserved as a
-  deliberate "best-effort observe" mode and is documented at the
-  top of `aria/async/timeout.hpp`.
-* **`when_all` parent-handle handoff** is now an atomic
-  (`std::atomic<void*>` in `detail::WhenAllParentHandle`,
-  release-store / acquire-load), so `when_all` IS TSan-clean and a
-  candidate for TSan stress. The ordering invariant is enforced by the
-  atomic rather than by program-logic statement ordering.
+* **非协作的内部工作在 `OnTimeout::Fail` 中**。定时器获胜后，内部协程会继续在分离状态下运行。RaceSlot 保证父协程被及时解除阻塞且延迟的内部结果不会被传递，但它无法终止一个不合作的内部协程——这是内部工作的根本协作属性。
+* **`OnTimeout::Cancel` + 无令牌工厂是只读观察模式。** 当工厂不接受 `CancellationToken` 时，定时器没有通道可以要求内部工作停止。结合默认的 `OnTimeout::Cancel`，截止时间只能在内部工作自然完成后观察其结果，并将其重新标记为 `TimeoutError` —— 调用者无法获得超时提示。对于真正的快速失败截止时间，要么传递一个接受令牌的工厂（以便内部工作可以协作地展开），要么使用 `OnTimeout::Fail`。这种组合作为有意的“尽力观察”模式保留，并在 `aria/async/timeout.hpp` 顶部有文档说明。
+* **`when_all` 父句柄传递** 现在是原子操作（使用 `detail::WhenAllParentHandle` 中的 `std::atomic<void*>`，采用释放存储/获取加载），因此 `when_all` 是 TSan 清洁的，并且是 TSan 压力测试的候选者。原子操作强制执行了排序不变量，而非通过程序逻辑语句顺序。
 
-### Tracking
+### 依赖跟踪
 
-The race model is implemented as a single shared `RaceSlot<R>`
-primitive plus the two-phase publication protocol described above.
-All race-style awaiter `await_suspend` paths are audited for the
-publication-window hazard and covered by `test_race_slot_publish`
-plus the TSan stress harness.
+竞态模型通过一个共享的 `RaceSlot<R>` 原子操作以及上述描述的两阶段发布协议实现。所有竞态风格的 awaiter `await_suspend` 路径均被检查以避免发布窗口危险，并通过 `test_race_slot_publish` 和 TSan 压力测试框架进行覆盖。

@@ -1,21 +1,21 @@
-# Qt6 Adapter
+# Qt 6 适配器
 
-Integrating Aria with Qt 6.x desktop applications. The Qt6 adapter provides `QtAdapter` (widget binding), `QtView` (view wrapper), `ObservableListModel` (list binding), `bind_combo_box_selection` (stable-ID selection), and `QtDispatcher` (event loop bridge).
+将 Aria 与 Qt 6.x 桌面应用程序集成。Qt6 适配器提供 `QtAdapter`（控件绑定）、`QtView`（视图包装器）、`ObservableListModel`（列表绑定）、`bind_combo_box_selection`（稳定 ID 选择）和 `QtDispatcher`（事件循环桥接器）。
 
-**Include:** `#include "aria/adapters/qt6/qt_adapter.hpp"`, etc.
+**包含:** `#include "aria/adapters/qt6/qt_adapter.hpp"`，等。
 
 ---
 
-## Setup
+## 环境准备
 
-### Include and Link
+### 包含和链接
 
 ```cmake
 find_package(aria REQUIRED COMPONENTS qt6)
 target_link_libraries(myapp PRIVATE aria::qt6)
 ```
 
-### Initialize
+### 初始化
 
 ```cpp
 #include "aria/adapters/qt6/qt_adapter.hpp"
@@ -35,7 +35,7 @@ aria::binding::BindingEngine engine(adapter, dispatcher,
 
 ---
 
-## QtView — Wrap Any Widget
+## QtView — 包裹任意控件
 
 ```cpp
 #include "aria/adapters/qt6/qt_view.hpp"
@@ -44,9 +44,9 @@ aria::binding::BindingEngine engine(adapter, dispatcher,
 auto view = std::make_shared<aria::adapters::qt6::QtView>(lineEdit);
 ```
 
-`QtView` uses `QPointer` internally — if the widget is destroyed, the pointer nulls out safely. No dangling references.
+`QtView` 内部使用 `QPointer` — 如果控件被销毁，指针会安全地置为 null。无悬空引用。
 
-### Type-Safe Cast
+### 类型安全的转换
 
 ```cpp
 auto* line_edit = view->as<QLineEdit>();
@@ -54,15 +54,11 @@ auto* line_edit = view->as<QLineEdit>();
 
 ---
 
-## Widget Bindings
+## 控件绑定
 
-### Text (QLabel / QLineEdit / QPlainTextEdit / QTextEdit / QComboBox)
+### 文本（QLabel / QLineEdit / QPlainTextEdit / QTextEdit / QComboBox）
 
-For editable text the adapter compares the widget's current plain text before
-writing. Typing in the middle of a line must update the bound property without
-replacing the same text, moving the caret or clearing native undo history.
-A genuinely different model value still replaces the editor contents. The
-binding represents plain text, not rich text or selection state.
+对于可编辑文本，适配器在写入前会比较控件当前的纯文本。在一行中间输入时，必须更新绑定属性，而不会替换相同文本、移动光标或清除原生撤销历史。一个真正不同的模型值仍会替换编辑器内容。绑定表示纯文本，而非富文本或选中状态。
 
 ```cpp
 aria::Property<std::string> name{"Alice"};
@@ -76,7 +72,7 @@ auto label_view = std::make_shared<aria::adapters::qt6::QtView>(label);
 engine.bind_text_oneway(name, *label_view);
 ```
 
-### Bool (QCheckBox / QRadioButton)
+### 布尔值（QCheckBox / QRadioButton）
 
 ```cpp
 aria::Property<bool> dark_mode{false};
@@ -85,7 +81,7 @@ auto checkbox_view = std::make_shared<aria::adapters::qt6::QtView>(checkbox);
 engine.bind_bool(dark_mode, *checkbox_view);
 ```
 
-### Int (QSpinBox / QSlider / QDial)
+### 整数（QSpinBox / QSlider / QDial）
 
 ```cpp
 aria::Property<int> volume{50};
@@ -94,7 +90,7 @@ auto slider_view = std::make_shared<aria::adapters::qt6::QtView>(slider);
 engine.bind_int(volume, *slider_view);
 ```
 
-### Double (QDoubleSpinBox)
+### 双精度浮点数（QDoubleSpinBox）
 
 ```cpp
 aria::Property<double> price{9.99};
@@ -103,7 +99,7 @@ auto spinbox_view = std::make_shared<aria::adapters::qt6::QtView>(doubleSpinbox)
 engine.bind_double(price, *spinbox_view);
 ```
 
-### Visible / Enabled (Any QWidget)
+### 可见 / 启用（任何 QWidget）
 
 ```cpp
 aria::Property<bool> has_results{false};
@@ -113,7 +109,7 @@ engine.bind_visible(has_results, *container_view);
 engine.bind_enabled(can_save, *save_button_view);
 ```
 
-### Click (QPushButton / QToolButton)
+### 点击（QPushButton / QToolButton）
 
 ```cpp
 aria::Command<> save_cmd{[&] { do_save(); }};
@@ -126,27 +122,27 @@ engine.bind_command(save_cmd, *btn_view);
 
 ---
 
-## Supported Widgets Summary
+## 支持的控件
 
-| Widget | Binding | Direction |
-|--------|---------|-----------|
+| 控件 | 绑定 | Direction |
+| -------- | --------- | ----------- |
 | `QLabel` | `bind_text_oneway` | VM→View |
-| `QLineEdit` | `bind_text` | Two-way |
-| `QPlainTextEdit` / `QTextEdit` | `bind_text` | Two-way |
-| `QComboBox` displayed text | `bind_text` | Two-way |
-| `QComboBox` fixed option index | `bind_int` / `bind_int_converted` | Two-way |
-| `QComboBox` stable item ID | `bind_combo_box_selection` | VM→View / user activation→VM |
-| `QCheckBox` / `QRadioButton` | `bind_bool` | Two-way |
-| `QSpinBox` / `QSlider` / `QDial` | `bind_int` | Two-way |
-| `QDoubleSpinBox` | `bind_double` | Two-way |
+| `QLineEdit` | `bind_text` | 双向沟通/交流 |
+| `QPlainTextEdit` / `QTextEdit` | `bind_text` | 双向沟通/交流 |
+| `QComboBox` 显示的文本 | `bind_text` | 双向沟通/交流 |
+| `QComboBox` 固定选项索引 | `bind_int` / `bind_int_converted` | 双向沟通/交流 |
+| `QComboBox` 稳定项 ID | `bind_combo_box_selection` | 模型 → 视图；用户激活 → 模型 |
+| `QCheckBox` / `QRadioButton` | `bind_bool` | 双向沟通/交流 |
+| `QSpinBox` / `QSlider` / `QDial` | `bind_int` | 双向沟通/交流 |
+| `QDoubleSpinBox` | `bind_double` | 双向沟通/交流 |
 | `QPushButton` / `QToolButton` | `bind_command` | View→VM |
-| Any `QWidget` | `bind_visible` / `bind_enabled` | VM→View |
+| 任何`QWidget` | `bind_visible` / `bind_enabled` | VM→View |
 
 ---
 
-## ObservableListModel — Drive QListView / QTableView
+## ObservableListModel — 驱动 QListView / QTableView
 
-Bridge any `ObservableList<T>` (or derived list) onto `QAbstractListModel`:
+将任意 `ObservableList<T>`（或派生列表）桥接到 `QAbstractListModel`：
 
 ```cpp
 #include "aria/adapters/qt6/qt_list_model_adapter.hpp"
@@ -173,7 +169,7 @@ aria::adapters::qt6::ObservableListModel<Task> model{
 listView->setModel(&model);
 ```
 
-### With Derived Lists
+### 与派生列表配合
 
 ```cpp
 auto active = std::make_shared<aria::FilteredList<Task>>(
@@ -183,29 +179,27 @@ aria::adapters::qt6::ObservableListModel<Task> model{
     *active, roles, role_fn};
 ```
 
-Changes to the source list propagate through the derived list → model → view automatically.
+源列表的更改会自动传播到派生列表 → 模型 → 视图。
 
-### Event Mapping
+### 事件映射
 
-| Aria Event | Qt Model Signal |
-|------------|-----------------|
+| Aria 事件 | Qt Model Signal |
+| ------------ | ----------------- |
 | `Insert` | `beginInsertRows` / `endInsertRows` |
 | `Remove` | `beginRemoveRows` / `endRemoveRows` |
 | `Replace` / `ItemChanged` | `dataChanged` |
 | `Move` | `beginMoveRows` / `endMoveRows` |
 | `Reset` | `beginResetModel` / `endResetModel` |
 
-### Thread Safety
+### 线程安全
 
-If the source list mutates from a background thread, the model automatically queues the change to the Qt event loop via `QMetaObject::invokeMethod`. Each queued change retains its item or Reset snapshot and is replayed in order; the model does not reread a source index that a later mutation may have changed.
+如果源列表从后台线程发生变异，模型会通过 `QMetaObject::invokeMethod` 自动将更改排队到 Qt 事件循环。每个排队的更改保留其 item 或 Reset 快照，并按顺序重放；模型不会重新读取可能已被后续变异更改的源索引。
 
 ---
 
-## QComboBox — Options and Selection
+## QComboBox — 选项和选择
 
-Use text binding when the displayed text is the value. For fixed option
-positions, `bind_int` maps to `currentIndex()` (`-1` means no selection).
-`bind_int_converted` keeps the ViewModel enum-typed and validates indices:
+当显示的文本即为值时使用文本绑定。对于固定选项位置，`bind_int` 映射到 `currentIndex()`（`-1` 表示未选择）。`bind_int_converted` 保持 ViewModel 枚举类型并验证索引：
 
 ```cpp
 enum class Category { Temperature, Length, Weight };
@@ -221,17 +215,11 @@ aria::binding::Converter<Category, int> category_index{
 engine.bind_int_converted(category, adapter->view_for(categoryBox), category_index);
 ```
 
-The converter defines the mapping; non-contiguous enum values need an explicit
-table or switch. Invalid input retains the model value and reports through
-the normal `binding.converter` diagnostics channel. Fixed-index bindings
-observe `currentIndexChanged`, including programmatic index changes. Do not
-bind index and stable ID to the same control at the same time.
+转换器定义映射；非连续枚举值需要显式表或switch。无效输入保留模型值并通过正常的`binding.converter`诊断通道报告。固定索引绑定观察`currentIndexChanged`，包括程序性索引更改。不要同时将索引和稳定ID绑定到同一个控件。
 
-### Changing options with stable IDs
+### 使用稳定 ID 修改选项
 
-`ObservableListModel` already supplies insertion, removal, move, replacement,
-and label updates to a QComboBox through `setModel()`. The selection helper
-adds the missing link between a model ID and the selected row:
+`ObservableListModel` 通过 `setModel()` 已为 QComboBox 提供插入、删除、移动、替换和标签更新。选择辅助功能添加了模型 ID 与选中行之间的缺失链接：
 
 ```cpp
 #include "aria/adapters/qt6/qt_combo_box_binding.hpp"
@@ -261,41 +249,27 @@ options.move(1, 0);        // "dark" remains selected, now at index 0
 selected.set("light");  // select by identity, independently of its position
 ```
 
-The default ID role is `Qt::UserRole`, so `currentData()` exposes the same
-identity used by the binding. Pass another role as the last argument if the
-model uses a different ID role. `Key` is inferred from
-`Property<std::optional<Key>>`; the supplied callable converts item data into
-that key type. String, integer, and enum IDs use the same helper.
+默认的 ID 角色是 `Qt::UserRole`，因此 `currentData()` 暴露的标识与绑定使用的标识相同。如果模型使用了不同的 ID 角色，请将另一个角色作为最后一个参数传递。`Key` 从 `Property<std::optional<Key>>` 推导得出；提供的可调用对象将项目数据转换为该键类型。字符串、整数和枚举 ID 使用相同的辅助函数。
 
-| Change | Selection behavior |
-|--------|--------------------|
-| Initial binding / ViewModel write | The ViewModel ID determines the selected row. |
-| `std::nullopt` | `currentIndex()` becomes `-1`; no row is selected. |
-| ID not yet present | Display no selection and retain the pending ID; select it when it arrives. |
-| Insert, move, or removal of another ID | Keep the selected ID; its index may change. |
-| Label change / replacement retaining the ID | Keep selection, including duplicate display labels. |
-| Selected ID disappears | Clear the selection to `std::nullopt`. |
-| User chooses an option | Write its ID to the Property. |
+| 变化 | 选择行为 |
+| -------- | -------------------- |
+| 初始绑定 / ViewModel 写入 | ViewModel ID 决定所选行。 |
+| `std::nullopt` | `currentIndex()` 变为 `-1`；没有行被选中。 |
+| 列表中暂时没有该 ID | 显示无选择并保留待定 ID；当其到达时进行选择。 |
+| 插入、移动或移除另一个 ID | 保持所选 ID；其索引可能会变化。 |
+| 标签更改/替换并保留ID | 保持选择项，包括重复的显示标签。 |
+| 选定的 ID 消失 | 清除选择为 `std::nullopt`。 |
+| 用户选择一个选项 | 将它的 ID 写入属性。 |
 
-IDs must be unique and stable within the model; labels may repeat or change
-with localization. User input follows Qt's `activated` signal, which avoids
-writing the control's automatic fallback selection into the ViewModel while
-options change. Programmatic selection changes must go through the Property;
-calling `setCurrentIndex()` alone does not change that Property. See the
-[Qt signal contract](https://doc.qt.io/qt-6/qcombobox.html#signals).
+IDs必须在模型内唯一且稳定；标签可能重复或随本地化而改变。用户输入遵循Qt的`activated`信号，避免在选项变化时将控件的自动回退选择写入ViewModel。程序化选择更改必须通过Property进行；单独调用`setCurrentIndex()`不会更改该Property。参见[Qt信号契约](https://doc.qt.io/qt-6/qcombobox.html#signals)。
 
-Keep the returned Subscription alive, or pass it to `BindingEngine::adopt`.
-Release disconnects both directions; destroying the widget first is safe.
-The source, model, and Property must outlive the binding. Construct, update,
-and release on the Qt GUI/graph thread. The helper supports non-editable,
-single-column lists and one installed model; release and bind again after
-replacing the model. Derived lists work through the same `ObservableListModel`.
+保持返回的 Subscription 活着，或将其传递给 `BindingEngine::adopt`。释放会断开两个方向的连接；先销毁 widget 是安全的。源、模型和 Property 必须在绑定的生命周期内存在。在 Qt GUI/graph 线程上进行构造、更新和释放。该辅助函数支持不可编辑的单列列表和一个安装的模型；在替换模型后需先释放再绑定。派生列表通过相同的 `ObservableListModel` 实现。
 
 ---
 
-## QtDispatcher — Event Loop Bridge
+## QtDispatcher — 事件循环桥接器
 
-Connects Qt's event loop to Aria's `IDispatcher` interface:
+将 Qt 的事件循环连接到 Aria 的 `IDispatcher` 接口：
 
 ```cpp
 #include "aria/adapters/qt6/qt_dispatcher.hpp"
@@ -303,17 +277,17 @@ Connects Qt's event loop to Aria's `IDispatcher` interface:
 auto dispatcher = std::make_shared<aria::adapters::qt6::QtDispatcher>(&app);
 ```
 
-| Method | Implementation |
-|--------|---------------|
+| 方法 | 实现 |
+| -------- | --------------- |
 | `post(fn)` | `QMetaObject::invokeMethod(Qt::QueuedConnection)` |
 | `post_delayed(ms, fn)` | `QTimer::singleShot(ms, fn)` |
 | `is_main_thread()` | `QThread::currentThread() == context->thread()` |
 
-Capabilities: `Post | Delay | MainThread | Autonomous` (Qt drives its own event loop, no manual pumping needed).
+能力：`Post | Delay | MainThread | Autonomous`（Qt 自行驱动事件循环，无需手动处理消息）。
 
 ---
 
-## Full Example
+## 完整示例
 
 ```cpp
 #include "aria/adapters/qt6/qt_adapter.hpp"
@@ -349,8 +323,8 @@ private:
 
 ---
 
-## See Also
+## 延伸阅读
 
-- [View Binding →](../binding.md) — BindingEngine API reference
-- [Collections →](../collections.md) — ObservableList and derived views
-- [AriaTools →](https://github.com/dqsjqian/AriaTools) — flagship cross-platform application (Qt, iOS, Android; Web in progress)
+- [视图绑定 →](../binding.md) — BindingEngine API 参考
+- [集合 →](../collections.md) — 可观察列表及其派生视图
+- [AriaTools →](https://github.com/dqsjqian/AriaTools) — 主力跨平台应用（Qt、iOS、Android；Web 进行中）

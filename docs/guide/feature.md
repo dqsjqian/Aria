@@ -1,18 +1,12 @@
-# Feature lifecycle
+# 功能模块的生命周期
 
-Start with a plain C++ class and `aria::core` if you only need state and
-commands. Use `aria::binding::Feature` when the host needs to start, pause
-or group behavior. Link `aria::binding`; no widget or adapter is required.
+从一个普通的 C++ 类开始，如果只需要状态和命令，请使用 `aria::core`。当宿主需要启动、暂停或分组行为时，请使用 `aria::binding::Feature`。链接 `aria::binding`；无需控件或适配器。
 
-`Feature`, `FeatureScope` and `FeatureProvider` preserve the 3.x type identities
-of `ViewModel`, `ViewModelScope` and `ViewModelProvider`. Existing includes
-still work. See [migration](../migration-guide.md) for older SDKs.
+`Feature`、`FeatureScope` 和 `FeatureProvider` 保留了 `ViewModel`、`ViewModelScope` 和 `ViewModelProvider` 在 3.x 版本中的类型身份。原有头文件仍可使用。有关旧版 SDK 的迁移信息，请参阅 [迁移指南](../migration-guide.md)。
 
-## Activate a child and pause its work
+## 激活和暂停子功能
 
-A subscription registered with `track()` lasts until destruction. Deactivation
-does not release it. In this example the first and third updates count, but the
-second arrives while the child is inactive.
+通过 `track()` 注册的订阅将持续到销毁为止。取消激活不会释放它。在此示例中，第一个和第三个更新会被计数，但第二个更新是在子节点处于非活动状态时到达的。
 
 ```cpp
 #include <aria/binding/feature.hpp>
@@ -46,38 +40,26 @@ int main() {
 }
 ```
 
-Call `activate()` and `deactivate()` on the graph owner thread. Observe
-`is_active()` rather than setting it yourself: writing the property directly
-bypasses hooks and child transitions.
+在图所属线程上调用 `activate()` 和 `deactivate()`。观察 `is_active()` 而非自行设置：直接写入属性会绕过钩子和子节点转换。
 
-| Transition | Order |
-|---|---|
-| Activate | `on_activate()`, children, then set the active flag. |
-| Deactivate | Children, `on_deactivate()`, then clear the flag. |
-| Repeat the same transition | No action. |
-| A hook throws | Roll back completed transitions in reverse order and rethrow. The failing hook must clean up its own partial effects. |
+| 切换操作 | 顺序 |
+| --- | --- |
+| 激活 | 调用 `on_activate()`，处理子节点，然后设置活动标志。 |
+| 停用 | 先停用子节点，再调用 `on_deactivate()`，最后清除激活标志。 |
+| 重复相同的转换 | 无操作。 |
+| 钩子抛出异常 | 逆序回滚已完成的状态转换，然后重新抛出异常。失败的钩子必须自行清理已经产生的副作用。 |
 
-The transition is batched. Parents retain their children. A child can have
-more than one owner, but `add_child()` rejects nulls, self-links and cycles.
-For a wizard, pass a shared draft to the steps instead of copying the fields
-into each screen. For routing and caching see [application composition](application-composition.md).
+状态转换是批量进行的。父节点保留其子节点。一个子节点可以由多个父节点共同持有，但 `add_child()` 拒绝空值、自引用和循环。对于向导，应将共享的草稿传递给各个步骤，而不是将字段复制到每个屏幕上。有关路由和缓存，请参阅 [应用装配](application-composition.md)。
 
-## Choose a cleanup boundary
+## 选择资源清理时机
 
-- **While active:** start work in `on_activate()` and stop it in `on_deactivate()`.
-  If destruction can happen without deactivation, also use an owning member
-  that releases the resource. The destructor is not a call to `deactivate()`.
-- **Until destruction:** use `track()` for subscriptions. If a callback borrows
-  derived members, release it before they disappear. Use a member subscription
-  declared after those members when it needs to disconnect first.
-- **Base destroy hooks:** `add_destroy_hook()` runs hooks in reverse order.
-  Derived members are already gone. Capture an independently owned resource
-  by value, not `this`. Hook exceptions go to the callback-failure sink (L-34).
+- **在激活期间：** 在 `on_activate()` 中开始工作，并在 `on_deactivate()` 中停止。如果销毁可能在未失活时发生，还应由持有资源的成员负责释放。析构不会自动调用 `deactivate()`。
+- **直到销毁：** 使用 `track()` 来管理订阅。如果回调借用派生成员，请在这些成员消失前释放它。当需要先断开连接时，使用在这些成员声明之后的成员订阅。
+- **基类销毁钩子：** `add_destroy_hook()` 按逆序执行钩子。派生成员已经不存在。通过值捕获独立拥有的资源，而非 `this`。钩子异常传递至回调失败接收器（L-34）。
 
-## Structured work with FeatureScope
+## 用 FeatureScope 管理异步任务
 
-Declare the scope after the state its tasks use. The example uses an inline
-executor to show the lifetime boundary without a platform event loop.
+声明作用域应在任务使用的状态之后。示例使用内联执行器来展示没有平台事件循环时的生命周期边界。
 
 ```cpp
 #include <aria/binding/feature_scope.hpp>
@@ -104,11 +86,6 @@ int main() {
 }
 ```
 
-A member scope cancels and joins in its own destructor. `attach()` also
-covers a scope kept outside the feature, as above. If a custom destructor
-releases resources early, call `cancel_and_join()` before releasing them.
-The default wait is bounded at five seconds; timing out reports a leak, not
-proof that work stopped. Keep borrowed resources alive until work exits (L-35).
-A scope owns tasks started through it, not every `AsyncCommand` in the class.
+成员作用域在其自身析构函数中取消并等待。`attach()` 也适用于如上所述的外部作用域。如果自定义析构函数提前释放资源，请在释放之前调用 `cancel_and_join()`。默认等待时间为五秒；超时报告资源泄漏，而非工作已停止的证明。在工作退出前保持借用资源的存活（L-35）。作用域拥有通过其启动的任务，而非类中的每个 `AsyncCommand`。
 
-[Commands and cancellation](async.md) · [View binding](binding.md) · [Lifetime and threads](../reference/lifecycle.md)
+[命令与取消](async.md) · [视图绑定](binding.md) · [生命周期与线程](../reference/lifecycle.md)

@@ -1,25 +1,15 @@
-# Aria API Style Contract
+# Aria API 设计规范
 
-> This document is the framework's authoritative reference for **API
-> style**. Together with [`lifecycle.md`](./lifecycle.md) it forms
-> the standard "read these and you can write Aria-style code".
-> Any naming, namespacing, include-path, error-message, template-
-> diagnostic, or deprecation argument should ultimately cite this file.
-> Every contract item is numbered `S-N` for citation in code and
-> commit messages.
+> 本文件是框架**API风格**的权威参考。与 [`lifecycle.md`](./lifecycle.md) 一起构成标准的“阅读这些即可编写 Aria 风格代码”。任何命名、命名空间、包含路径、错误信息、模板诊断或弃用论证最终都应引用本文件。每个契约项以 `S-N` 编号，用于代码和提交信息中的引用。
 >
-> Aria APIs should be easy to discover, use and correct. Three principles
-> guide their design:
-> 1. **Consistent**: equivalent things appear in the same shape across
->    every module.
-> 2. **Direct**: a user knows what to autocomplete BEFORE typing the
->    first character.
-> 3. **Diagnosable**: misuse produces a one-line, human-readable
->    error from the compiler — never a 30-frame SFINAE eruption.
+> Aria APIs 应该易于发现、使用和正确使用。其设计遵循三个原则：
+> 1. **一致**：每个模块中等价的事物以相同的形态出现。
+> 2. **Direct**：用户在输入第一个字符之前就知道要自动补全的内容。
+> 3. **可诊断性**：误用会产生一个一行的人类可读错误信息，由编译器生成——绝不会出现30帧的SFINAE爆发。
 
 ---
 
-## 0. Overview
+## 0. 概述
 
 ```
 Public namespace      Scope                          Users should use     Implementation namespace
@@ -39,253 +29,100 @@ aria::*::testing::    Framework-bundled test kits    yes — for tests      —
 
 ---
 
-## 1. Namespace contract
+## 1. 命名空间契约
 
-### S-1: single public entry point
+### S-1: 单个公共入口点
 
-**Shared application primitives are exposed under `aria::`** — users facing the
-core reactive API write only `aria::`:
+**共享应用基础原语通过 `aria::` 暴露** — 使用核心响应式 API 的用户仅需编写 `aria::`：
 
-| Category | Public symbol | Notes |
-|---|---|---|
-| Reactive primitives | `Property<T>` / `Computed<T>` / `Effect` | State, derived values, side effects |
-| Subscription | `Subscription` / `SubscriptionBag` | Unified RAII detach |
-| Command | `Command<Args...>` | Synchronous command |
-| Collections | `ObservableList<T>` / `FilteredList<T>` / `SortedList<T>` / `MappedList<U,V>` / `ListChange<T>` / `ListChangeKind` | Collections + derived collections |
-| Validation | `Validator<T>` / `ValidationState` | Per-field validator + form state |
-| Abstractions | `IProperty<T>` | ABI-friendly interface |
-| Globals | `batch` / `untracked` / `BatchScope` / `UntrackedScope` / `dep` | Control primitives |
-| Exceptions | `CircularDependencyError` | Reactive failure signal |
-| Concepts | `PropertyValue` / `EqualityComparable` / `Observable` / `InvocableR` | Template constraints |
+| Category | 公共符号 | 说明 |
+| --- | --- | --- |
+| 响应式基础 primitives | `Property<T>` / `Computed<T>` / `Effect` | 状态、派生值和副作用 |
+| Subscription | `Subscription` / `SubscriptionBag` | 统一的 RAII 分离机制，允许在对象析构时自动分离其关联的资源，确保资源在所属线程之外安全释放，避免潜在的竞态条件。 |
+| 命令 | `Command<Args...>` | 同步命令 |
+| 集合 | `ObservableList<T>` / `FilteredList<T>` / `SortedList<T>` / `MappedList<U,V>` / `ListChange<T>` / `ListChangeKind` | 集合 + 派生集合 |
+| 数据校验 | `Validator<T>` / `ValidationState` | 每个字段的验证器 + 表单状态 |
+| Abstractions | `IProperty<T>` | ABI友好的接口 |
+| Globals | `batch` / `untracked` / `BatchScope` / `UntrackedScope` / `dep` | 控制原语 |
+| Exceptions | `CircularDependencyError` | 反应失败信号 |
+| Concepts | `PropertyValue` / `EqualityComparable` / `Observable` / `InvocableR` | 模板约束 |
 
-**Per-domain public exports**:
+**域内公共导出**：
 
-- `aria::` (root namespace, unified scheduler base) — `IScheduler` /
-  `SchedulerCaps` / `has_caps` / `require_caps` /
-  `unsupported_capability` / `IDelayedScheduler`.
-- `aria::` (hot-path zero-allocation callable utilities) —
-  `function_ref<R(Args...)>` /
-  `inplace_function<R(Args...), N, Align>` /
-  `bad_inplace_function_call`.
-- `aria::` (unified callback-failure reporting channel) —
-  `CallbackFailure` / `CallbackFailureSink` /
-  `set_callback_failure_sink` / `current_callback_failure_sink` /
-  `report_callback_failure`.
-- `aria::async::` — `Task` / `AsyncCommand` / `AsyncResource` /
-  `Channel` / `CancellationSource` / `CancellationToken` /
-  `OperationCancelled` / `with_timeout` / `when_any` /
-  `when_any_cancellable` / `when_all` / `IExecutor` /
-  `InlineExecutor` / `VirtualTimeExecutor`.
-- `aria::binding::` — `BindingEngine` / `IView` / `IViewAdapter` /
-  `Converter<T,U>` / `ConversionError` / `ViewModel` /
-  `ViewModelScope`; adapter conformance facilities live under
-  `aria::binding::testing::conformance::`.
-- `aria::runtime::` — `Logger` / `Container` / `IDispatcher` /
-  `EventBus` / `install_default_diagnostics` /
-  `uninstall_default_diagnostics`.
-- `aria::abi::` — the v-table bridge for `IProperty`, `SignalErased`
-  / `SlotErased`, and `SlotInvokeFailureHook` /
-  `set_slot_invoke_failure_hook` (only relevant when writing a
-  cross-dylib bridge).
+- `aria::`（根命名空间，统一调度器基础）— `IScheduler` / `SchedulerCaps` / `has_caps` / `require_caps` / `unsupported_capability` / `IDelayedScheduler`。
+- `aria::`（热路径零分配可调用工具） — `function_ref<R(Args...)>` / `inplace_function<R(Args...), N, Align>` / `bad_inplace_function_call`.
+- `aria::`（统一的回调失败报告通道） — `CallbackFailure` / `CallbackFailureSink` / `set_callback_failure_sink` / `current_callback_failure_sink` / `report_callback_failure`.
+- `aria::async::` — `Task` / `AsyncCommand` / `AsyncResource` / `Channel` / `CancellationSource` / `CancellationToken` / `OperationCancelled` / `with_timeout` / `when_any` / `when_any_cancellable` / `when_all` / `IExecutor` / `InlineExecutor` / `VirtualTimeExecutor`.
+- `aria::binding::` — `BindingEngine` / `IView` / `IViewAdapter` / `Converter<T,U>` / `ConversionError` / `ViewModel` / `ViewModelScope`; 适配器符合性设施位于 `aria::binding::testing::conformance::`。
+- `aria::runtime::` — `Logger` / `Container` / `IDispatcher` / `EventBus` / `install_default_diagnostics` / `uninstall_default_diagnostics`.
+- `aria::abi::` — `IProperty`、`SignalErased` / `SlotErased` 以及 `SlotInvokeFailureHook` / `set_slot_invoke_failure_hook` 的 v-table 桥（仅在编写跨动态库桥接时相关）。
 
-> **Unified scheduler base**: every scheduler (`IExecutor` /
-> `IDelayedScheduler` / `IDispatcher` and their subclasses) virtually
-> inherits from `aria::IScheduler` and reports its capabilities via
-> `caps()` returning a `SchedulerCaps` bitmask. A component checks
-> requirements with a single
-> `has_caps(s, SchedulerCaps::Delay | SchedulerCaps::MainThread)` line;
-> if the capability is missing, `require_caps` throws
-> `unsupported_capability`. The legacy `IExecutor::post` /
-> `IDelayedScheduler::post_after` / `IDispatcher::post_delayed` are
-> retained as equivalent aliases of `IScheduler::schedule` /
-> `schedule_after`.
+> **统一调度器基类**：每个调度器（`IExecutor` / `IDelayedScheduler` / `IDispatcher` 及其子类）通过虚继承从 `aria::IScheduler` 继承，并通过 `caps()` 返回一个 `SchedulerCaps` 位掩码来报告其功能。一个组件通过单行 `has_caps(s, SchedulerCaps::Delay | SchedulerCaps::MainThread)` 检查需求；如果缺少该功能，`require_caps` 将抛出 `unsupported_capability`。旧的 `IExecutor::post` / `IDelayedScheduler::post_after` / `IDispatcher::post_delayed` 作为 `IScheduler::schedule` / `schedule_after` 的等效别名被保留。
 
-> **Hot-path callable contract**:
-> - `aria::function_ref<R(Args...)>` — non-owning,
->   `sizeof == 2 * sizeof(void*)`, trivially copyable. Use it as a
->   parameter type to accept any callable without forcing a
->   `std::function` copy / heap allocation. **Never** store it as a
->   field — it does not extend the target's lifetime.
-> - `aria::inplace_function<R(Args...), N=32, Align=alignof(max_align_t)>`
->   — owning, `N`-byte inline buffer; **capacity overflow is a
->   compile-time `static_assert`, never a heap allocation**. Copyable /
->   movable iff the erased callable is copyable / movable. Use cases:
->   (1) derived-list owning callbacks (`FilteredList::Predicate` /
->   `SortedList::Comparator` / `MappedList::Mapper` /
->   `DistinctList::KeyOf` / `GroupedList::KeyOf` are switched to
->   `inplace_function<…, 32>`; the zero-heap-allocation contract is
->   type-system enforced); (2) anywhere you want to keep a lambda
->   long-term but absolutely forbid it from silently calling `malloc`.
-> - Selection rule: **short-lived sync callback** → `function_ref`;
->   **long-lived storage with known capacity** → `inplace_function`;
->   **long-lived storage with unknown capacity / crossing an ABI
->   boundary** → `std::function`. Together they form the
->   "non-owning, fixed-capacity owning, unbounded owning" trio.
+> **热路径可调用契约**：
+> - `aria::function_ref<R(Args...)>` — 非拥有型，`sizeof == 2 * sizeof(void*)`，可复制且无副作用。用作参数类型以接受任何可调用对象，而无需强制进行 `std::function` 的复制或堆分配。**绝不要**将其作为字段存储 —— 它不会延长目标的生命周期。
+> - `aria::inplace_function<R(Args...), N=32, Align=alignof(max_align_t)>` — 拥有者，`N`字节内联缓冲区；**容量溢出是编译时 `static_assert`，绝不会发生堆分配**。仅当被擦除的可调用对象可复制/移动时才可复制/移动。使用场景：(1) 拥有回调的派生列表（`FilteredList::Predicate` / `SortedList::Comparator` / `MappedList::Mapper` / `DistinctList::KeyOf` / `GroupedList::KeyOf` 被切换为 `inplace_function<…, 32>`；零堆分配契约由类型系统强制保证）；(2) 任何你希望长期保留 lambda 但绝对禁止其静默调用 `malloc` 的场合。
+> - 选择规则：**短生命周期的同步回调** → `function_ref`；**长生命周期且容量已知** → `inplace_function`；**长生命周期且容量未知/跨越ABI边界** → `std::function`。它们共同构成了“非拥有、固定容量拥有、无界拥有”三元组。
 
-> **Unified callback-failure reporting channel**: every framework-
-> internal boundary that "must stay `noexcept` yet calls into user
-> code" (thread-pool worker / main-thread drain & run_one /
-> SimpleDispatcher pump & run_one / VirtualTimeExecutor advance &
-> run_until_idle / ABI slot trampoline / async detached path) MUST
-> route through
-> `aria::report_callback_failure(category, std::current_exception())`.
+> **统一的回调失败报告通道**：每个框架内部边界，若“必须保持 `noexcept` 但调用用户代码”（线程池工作线程 / 主线程 drain & run_one / SimpleDispatcher 泵 & run_one / VirtualTimeExecutor advance & run_until_idle / ABI 插槽跳板 / 异步分离路径），则必须通过 `aria::report_callback_failure(category, std::current_exception())` 进行路由。
 >
-> - **Category naming**: dotted, `module.subsystem.action`, e.g.
->   `"executor.thread_pool.worker"` / `"executor.main_thread.drain"` /
->   `"executor.main_thread.run_one"` /
->   `"runtime.simple_dispatcher.pump"` /
->   `"runtime.simple_dispatcher.run_one"` /
->   `"executor.virtual_time.advance"` /
->   `"executor.virtual_time.run_until_idle"` /
->   `"abi.slot.invoke"` / `"async"` (legacy async surface).
-> - **Storage location**: `sink_storage()`'s real definition lives in
->   `libaria_abi` (single TU); **every SHARED module shares the same
->   physical slot**, avoiding the "inline static across DSOs"
->   duplicate-storage problem. The slot-failure hook
->   (`aria::abi::set_slot_invoke_failure_hook`) follows the same
->   model.
-> - **Default behaviour**: with no sink installed, stderr emits one
->   line `[aria.callback_failure] <category>: <message>`. The host
->   application calls `aria::runtime::install_default_diagnostics()`
->   in `main()` to bridge every sink to `aria::Logger::error`, with
->   the category prefixed by `aria.` (e.g.
->   `aria.executor.thread_pool.worker`).
-> - **Invariant**: `report_callback_failure` itself never throws —
->   if a user-installed sink throws, the framework's stderr fallback
->   handles it. This guarantees no framework-internal `noexcept`
->   boundary ever calls `std::terminate`.
-> - **ABI bridge**: the abi layer cannot back-depend on core; the
->   `SlotInvokeFailureHook` is abi's injection point, bridged to
->   `report_callback_failure("abi.slot.invoke", …)` at startup by
->   `runtime::install_default_diagnostics()`.
+> - **命名规范**: 使用点分式，`module.subsystem.action`，例如 `"executor.thread_pool.worker"` / `"executor.main_thread.drain"` / `"executor.main_thread.run_one"` / `"runtime.simple_dispatcher.pump"` / `"runtime.simple_dispatcher.run_one"` / `"executor.virtual_time.advance"` / `"executor.virtual_time.run_until_idle"` / `"abi.slot.invoke"` / `"async"`（遗留异步接口）。
+> - **存储位置**：`sink_storage()` 的实际定义位于 `libaria_abi`（单个翻译单元）；**每个 SHARED 模块共享同一个物理槽位**，避免了 "inline static 跨 DSOs" 的存储重复问题。槽位失败钩子（`aria::abi::set_slot_invoke_failure_hook`）遵循相同的模型。
+> - **默认行为**：未安装任何 sink 时，stderr 会输出一行 `[aria.callback_failure] <category>: <message>`。宿主应用程序在 `main()` 中调用 `aria::runtime::install_default_diagnostics()` 将每个 sink 桥接到 `aria::Logger::error`，并将类别前缀为 `aria.`（例如 `aria.executor.thread_pool.worker`）。
+> - **不变量**：`report_callback_failure` 本身从不抛出 —— 如果用户安装的接收器抛出，则框架的 stderr 备用处理程序会处理它。这保证了框架内部的 `noexcept` 边界永远不会调用 `std::terminate`。
+> - **ABI bridge**：ABI 层不能反向依赖 core；`SlotInvokeFailureHook` 是 ABI 的注入点，通过 `runtime::install_default_diagnostics()` 在启动时桥接到 `report_callback_failure("abi.slot.invoke", …)`。
 
-> **Converter failure-semantics contract**: historically
-> `aria::binding::Converter<T,U>` had only `to_view` / `to_model`
-> fields, and the built-in `to_model` silently returned `T{}` on a
-> parse failure (`int` → 0, `double` → 0.0). The business code could
-> not distinguish "user typed 0" from "input is invalid".
+> **转换失败语义契约**：历史上 `aria::binding::Converter<T,U>` 仅有 `to_view` / `to_model` 字段，内置的 `to_model` 在解析失败时静默返回 `T{}`（如 `int` → 0，`double` → 0.0），业务代码无法区分“用户输入了 0”与“输入无效”。
 >
-> - **New field**: `std::function<std::optional<T>(const U&)> try_to_model`.
->   `std::nullopt` means "cannot parse"; this is the channel the
->   binding engine prefers.
-> - **Strict to_model**: built-in converters (`int_to_string` /
->   `double_to_string` / `bool_to_yes_no`) **throw
->   `aria::binding::ConversionError`** (derives from
->   `std::runtime_error`) on parse failure rather than silently
->   returning 0. The `try_to_model` field is filled with the
->   equivalent non-throwing implementation.
-> - **Engine-side contract**: `BindingEngine::bind_text_converted`
->   on the View → Model path:
->   1. Calls `try_to_model` first; on `std::nullopt` **does not
->      write the Model** and reports via
->      `aria::report_callback_failure("binding.converter", nullptr,
->      "converter.try_to_model rejected input")`.
->   2. When the user-supplied converter does not populate
->      `try_to_model`, falls back to `to_model` wrapped in a
->      `try/catch` that routes to the same channel (category
->      `"binding.converter"`). Both paths guarantee the Model is
->      **never written with a fabricated default value**.
-> - **Trailing-garbage strictness**: the built-in numeric converters
->   use `std::stoi(s, &consumed)` / `std::stod(s, &consumed)` and
->   assert `consumed == s.size()`, so `"12abc"` is detected as
->   invalid input rather than `12`.
-> - **Backward compatibility**: the legacy entry points
->   `c.to_view(x)` / `c.to_model(s)` are retained — `to_model` simply
->   upgrades from "return 0 on bad input" to "throw, caught by the
->   engine". Hosts will see `binding.converter` events in their
->   logs; the model is no longer silently corrupted.
+> - **新字段**：`std::function<std::optional<T>(const U&)> try_to_model`。`std::nullopt` 表示 "无法解析"；这是绑定引擎优先使用的通道。
+> - **严格的 to_model**：内置转换器（`int_to_string` / `double_to_string` / `bool_to_yes_no`）解析失败时会**抛出 `aria::binding::ConversionError`**（派生自 `std::runtime_error`），不会悄悄返回 0。`try_to_model` 字段提供等价且不抛异常的实现。
+> - **引擎端契约**：在 View → Model 路径上，`BindingEngine::bind_text_converted` 绑定文本转换。
+>   1. 调用 `try_to_model` 后；在 `std::nullopt` 时 **不写入 Model**，并通过 `aria::report_callback_failure("binding.converter", nullptr, "converter.try_to_model rejected input")` 报告。
+>   2. 当用户提供的转换器未填充 `try_to_model` 时，将回退到用 `try/catch` 包裹的 `to_model`，并将其路由至同一通道（类别 `"binding.converter"`）。两种路径均保证 Model **绝不会被写入带有虚构默认值**。
+> - **尾随垃圾严格性**：内置的数值转换器使用 `std::stoi(s, &consumed)` / `std::stod(s, &consumed)` 并断言 `consumed == s.size()`，因此 `"12abc"` 会被检测为无效输入而非 `12`。
+> - **向后兼容性**：旧版入口点 `c.to_view(x)` / `c.to_model(s)` 保留 — `to_model` 仅将 "坏输入返回 0" 升级为 "抛出异常，由引擎捕获"。宿主将在日志中看到 `binding.converter` 事件；模型不再静默损坏。
 
-> **BindingEngine trace helper contract**:
-> `BindingEngine::dispatch_to_view_<Fn>` is a template member, so it
-> instantiates once per binding parameter `Fn`. Three branches
-> (`Direct` / `SmartMarshal` on the main thread / `dispatcher.post`)
-> each need to emit a `TraceCategory::Binding` event at two points
-> ("view destroyed" and "VM→View write") — six
-> `publish_trace_unchecked` call sites in total.
+> **绑定引擎跟踪辅助契约**：`BindingEngine::dispatch_to_view_<Fn>` 是一个模板成员函数，因此每个绑定参数 `Fn` 都会实例化一次。三个分支（主线程上的 `Direct` / `SmartMarshal` / `dispatcher.post`）在两个点（“视图销毁”和“VM→视图写入”）各需发出一个 `TraceCategory::Binding` 事件——总共六个 `publish_trace_unchecked` 调用点。
 >
-> - **Helper abstraction**: two non-template static members,
->   `BindingEngine::trace_drop_(std::string_view platform) noexcept`
->   and `trace_emit_(std::string_view platform) noexcept`, are the
->   only entities behind those six call sites. They encapsulate the
->   `aria::trace::Binding{ platform_str, "", "view_destroyed_drop" /
->   "vm_to_view" }` payload construction and the
->   `publish_trace_unchecked` publish.
-> - **Guards retained**: call sites still have
->   `if (tracing) trace_drop_(platform)` /
->   `if (::aria::has_trace_sink()) trace_emit_(platform_copy)` —
->   ensures we pay zero call cost when tracing is off (a `noexcept`
->   helper still has to copy the input string into its parameter,
->   which is what the guard short-circuits). The template body is
->   not slowed by the helper extraction.
-> - **Why non-template**: the helpers are intentionally regular
->   functions, not helper templates, so that
->   `dispatch_to_view_<Fn>`'s template bloat does not also copy the
->   trace payload-construction code into every instantiation.
->   BindingEngine has 5 instantiation branches today — they share
->   the same helper code, zero duplication.
-> - **Why static**: helpers don't depend on `*this`, only on the
->   platform string. Making them `static` lets dispatcher-posted
->   lambdas call `BindingEngine::trace_drop_(platform_copy)`
->   directly without capturing `this`, structurally avoiding the
->   "engine destructed but in-flight lambda still references this"
->   dangling-access risk.
-> - **Future trace events**: any new BindingEngine trace event
->   added later MUST follow the same four invariants: non-template +
->   `static` + `std::string_view` parameter + `noexcept`, with a
->   `has_trace_sink()` / `tracing` guard at the call site.
+> - **辅助抽象**：两个非模板静态成员，`BindingEngine::trace_drop_(std::string_view platform) noexcept` 和 `trace_emit_(std::string_view platform) noexcept`，是那六个调用点背后唯一的实体。它们封装了 `aria::trace::Binding{ platform_str, "", "view_destroyed_drop" / "vm_to_view" }` 负载的构造以及 `publish_trace_unchecked` 的发布。
+> - **保留的保护机制**：调用点仍保留 `if (tracing) trace_drop_(platform)` / `if (::aria::has_trace_sink()) trace_emit_(platform_copy)` — 确保在跟踪关闭时无调用开销（即使 `noexcept` 辅助函数仍需将输入字符串复制到其参数中，该保护机制也可短路）。模板体不会因辅助函数提取而变慢。
+> - **为何非模板**：这些辅助函数有意设计为普通函数，而非辅助模板，以避免 `dispatch_to_view_<Fn>` 的模板膨胀也将追踪负载构造代码复制到每个实例中。BindingEngine 当前有 5 个实例化分支 — 它们共享相同的辅助代码，零重复。
+> - **为何使用静态**：帮助函数不依赖于 `*this`，仅依赖于平台字符串。将它们设为 `static` 可使调度器发布的 lambda 直接调用 `BindingEngine::trace_drop_(platform_copy)` 而无需捕获 `this`，从而在结构上避免了 "引擎已销毁但仍有 lambda 引用 this" 的悬垂访问风险。
+> - **未来跟踪事件**：之后添加的任何新 BindingEngine 跟踪事件必须遵循相同的四个不变量：非模板 + `static` + `std::string_view` 参数 + `noexcept`，并在调用点使用 `has_trace_sink()` / `tracing` 守护。
 
-### S-2: `aria::reactive::` is the implementation namespace
+### S-2: `aria::reactive::` 是实现命名空间
 
-**Forbidden**:
-- Public documentation examples that use the long-form
-  `aria::reactive::Property`.
-- User tutorials and READMEs demonstrating `aria::reactive::*`.
+**禁止**：
+- 公共文档示例中使用长格式 `aria::reactive::Property` 的情况。
+- 用户教程和 README 文件演示 `aria::reactive::*`。
 
-**Allowed**:
-- Mutual references between internal implementation headers.
-- The very rare cases where a user genuinely needs low-level APIs
-  like `Graph::set_graph_thread()` / `Graph::is_on_graph_thread()`.
-- `aria::reactive::GraphInspector` is **a public diagnostic tool**,
-  but should be accessed via the promoted alias `aria::GraphInspector`
-  (see S-3).
+**允许**：
+- 内部实现头文件之间的相互引用。
+- 非常罕见的情况，用户确实需要像 `Graph::set_graph_thread()` / `Graph::is_on_graph_thread()` 这样的底层 API。
+- `aria::reactive::GraphInspector` 是 **一个公开的诊断工具**，但应通过提升的别名 `aria::GraphInspector` 访问（参见 S-3）。
 
-### S-3: diagnostic tools are also promoted into `aria::`
+### S-3: 诊断工具也被推广到 `aria::`
 
-`reactive::GraphInspector` MUST be promoted via
-`using reactive::GraphInspector` to `aria::GraphInspector`.
-Anything users **should** use must not require typing the
-implementation namespace. This is a concrete instance of S-1.
+`reactive::GraphInspector` 必须通过 `using reactive::GraphInspector` 提升至 `aria::GraphInspector`。所有用户 **应** 使用的内容不得要求输入实现命名空间。这是 S-1 的一个具体实例。
 
-### S-4: `aria::detail::` is the type-erasure bridge above ABI
+### S-4: `aria::detail::` 是位于 ABI 上方的类型擦除桥接模块
 
-`aria::detail::TypedSignal<...>` and `aria::detail::ReactionNode` etc.
-wrap `aria::abi::SignalErased` and `Node`-like ABI primitives into
-strongly-typed internal bridges.
+`aria::detail::TypedSignal<...>` 和 `aria::detail::ReactionNode` 等将 `aria::abi::SignalErased` 和类似 `Node` 的 ABI 原语封装为强类型的内部桥接器。
 
-**Users MUST NOT use them directly.**
-Inside the framework they MUST be referenced fully qualified as
-`aria::detail::TypedSignal<...>`; bare `detail::TypedSignal` is
-**forbidden** because if a user wrote `using namespace aria::reactive`,
-the bare `detail::` would resolve to `aria::reactive::detail` and
-become ambiguous.
+**用户不得直接使用它们。** 在框架内部，它们必须完全限定引用为 `aria::detail::TypedSignal<...>`；裸名 `detail::TypedSignal` 是 **禁止的**，因为如果用户写了 `using namespace aria::reactive`，则裸名 `detail::` 会解析为 `aria::reactive::detail`，从而导致歧义。
 
-### S-5: per-module `*::detail::` follows the single-file principle
+### S-5: 每个模块的 `*::detail::` 遵循单文件原则
 
-`aria::async::detail::` / `aria::reactive::detail::` / each module's
-`detail::` namespace:
-- **Only accessible from within the same module's implementation
-  files.**
-- Must not appear in that module's public-header signatures (showing
-  up in private/protected/static helpers is fine).
-- "Implementation details" that need cross-module sharing must be
-  promoted to `aria::detail::` or `aria::abi::`, not borrowed across
-  modules from someone else's `detail::`.
+`aria::async::detail::` / `aria::reactive::detail::` / 每个模块的 `detail::` 命名空间:
+- **仅可在同一模块的实现文件内部访问。**
+- 不得出现在该模块的公共头文件签名中（出现在私有/受保护/静态辅助函数中是允许的）。
+- 需要跨模块共享的“实现细节”必须提升到 `aria::detail::` 或 `aria::abi::`，而非从他人模块的 `detail::` 中借用。
 
 ---
 
-## 2. Include-path contract
+## 2. 包含路径契约
 
-### S-10: user-facing includes always use `<aria/...>`
+### S-10: 所有面向用户的头文件始终使用 `<aria/...>`。
 
 ```cpp
 #include <aria/property.hpp>
@@ -294,69 +131,58 @@ become ambiguous.
 #include <aria/binding/binding_engine.hpp>
 ```
 
-Never require users to write deep paths like
-`<aria/reactive/property.hpp>`. Deep paths are an implementation
-detail.
+永远不要要求用户编写像 `<aria/reactive/property.hpp>` 这样的深层路径。深层路径属于实现细节。
 
-### S-11: framework-internal includes also use the long `aria/` path
+### S-11: 框架内部包含也使用了较长的 `aria/` 路径
 
-The framework's own .hpp / .inl files include each other via
-**uniformly long `"aria/..."` paths**; relative paths and bare file
-names are forbidden:
+框架自身的 .hpp / .inl 文件通过 **统一的长 `"aria/..."` 路径** 相互包含；相对路径和裸文件名是被禁止的：
 
-Correct:
+正确：
 ```cpp
 #include "aria/observable_list.hpp"
 #include "aria/subscription.hpp"
 #include "aria/detail/typed_signal.hpp"
 ```
 
-Wrong:
+错误：
 ```cpp
 #include "subscription.hpp"           // relies on include path
 #include "../subscription.hpp"        // relative path
 #include "concepts.hpp"               // bare same-dir name
 ```
 
-Reasons:
-- IDE jump-to-definition is more stable.
-- No reliance on the `PUBLIC` / `PRIVATE` ordering of CMake
-  `target_include_directories`.
+原因：
+- IDE 跳转到定义功能更加稳定。
+- 不依赖于 CMake `target_include_directories` 的 `PUBLIC` / `PRIVATE` 顺序。
 - grep / file-move-safe.
-- Top-tier frameworks all follow this convention (Boost, Folly,
-  abseil, Eigen, QtCore's own module includes).
+- 顶级框架均遵循此约定（Boost、Folly、abseil、Eigen、QtCore 自身模块包含）。
 
-### S-12: single facade umbrella header per module
+### S-12: 每个模块一个单一外观伞形头文件
 
-Each module exposes one umbrella header as a "one-stop" entry; samples
-and quickstarts are encouraged to use it:
+每个模块都暴露一个伞形头文件作为“一站式”入口；建议示例和快速入门使用它：
 
 | Umbrella | Module |
-|---|---|
-| `<aria/aria.hpp>` | All public core APIs |
-| `<aria/async/async.hpp>` | All public async APIs (when present) |
-| `<aria/binding/binding.hpp>` | All public binding APIs (when present) |
-| `<aria/runtime/runtime.hpp>` | All public runtime APIs (when present) |
+| --- | --- |
+| `<aria/aria.hpp>` | 所有公开的核心 API |
+| `<aria/async/async.hpp>` | 所有公开的异步 API（如有） |
+| `<aria/binding/binding.hpp>` | 所有公开的 binding API（如有） |
+| `<aria/runtime/runtime.hpp>` | 所有公开的运行时 API（如存在） |
 
-Sub-headers can still be included individually; the umbrella is just
-a convenience entry point.
+子头文件仍可单独包含；伞形头文件只是一个方便的入口点。
 
 ---
 
-## 3. Naming-style contract
+## 3. 命名风格契约
 
-### S-20: types are `PascalCase`
+### S-20: 类型使用 `PascalCase` 命名。
 
-`Property` / `ObservableList` / `BindingEngine` / `AsyncCommand`.
-Acronyms are leading-cap-only, not all-caps: `IoExecutor`, not
-`IOExecutor` (per Google Style).
+`Property` / `ObservableList` / `BindingEngine` / `AsyncCommand`. 缩写词采用首字母大写，非全大写：`IoExecutor`，而非 `IOExecutor`（遵循 Google 风格）。
 
-### S-21: functions and methods are `snake_case`
+### S-21: 函数和方法使用 `snake_case`。
 
-`prop.set(v)` / `prop.on_changed(fn)` / `list.push_back(x)` /
-`engine.bind_text(...)`.
+`prop.set(v)` / `prop.on_changed(fn)` / `list.push_back(x)` / `engine.bind_text(...)`.
 
-### S-22: template parameters and concepts are `PascalCase`
+### S-22: 模板参数和概念使用 `PascalCase`。
 
 ```cpp
 template<PropertyValue T>
@@ -367,59 +193,49 @@ template<typename Fn>
 void launch(Fn&&);
 ```
 
-### S-23: members use `trailing_underscore_`
+### S-23: 成员使用 `trailing_underscore_`
 
-Private data members are `name_`:
+私有数据成员是 `name_`：
 ```cpp
 private:
     std::vector<Slot> slots_;
     std::shared_mutex mutex_;
 ```
 
-### S-24: macros only when truly necessary, ALL_CAPS prefixed `ARIA_`
+### S-24: 仅在真正必要时使用宏，所有全大写前缀的 `ARIA_`
 
-`ARIA_BINDING_API`, `ARIA_NO_DISCARD`, `ARIA_DEPRECATED`.
-**Never** use a macro to declare a user-visible API; only for
-platform branching and export decoration.
+`ARIA_BINDING_API`, `ARIA_NO_DISCARD`, `ARIA_DEPRECATED`。**永远**不要使用宏来声明用户可见的 API；仅用于平台分支和导出装饰。
 
-### S-25: async-entry naming
+### S-25: 异步入口命名
 
-- Coroutine factory: `launch` / `start_detached`
-- Awaitable factory: `schedule_on(executor)` /
-  `schedule_after(scheduler, delay)`
-- Combinators: `with_timeout` / `when_any` / `when_any_cancellable` /
-  `when_all` / `retry`
-- Cancellation: `CancellationSource` / `CancellationToken` /
-  `throw_if_cancelled`
+- 协程工厂：`launch` / `start_detached`
+- awaitable 工厂：`schedule_on(executor)` / `schedule_after(scheduler, delay)`
+- 组合器：`with_timeout` / `when_any` / `when_any_cancellable` / `when_all` / `retry`
+- 取消：`CancellationSource` / `CancellationToken` / `throw_if_cancelled`
 
-### S-26: observer-registration vs immediate-fire naming
+### S-26: 观察者注册与立即触发命名的差异
 
-| Shape | Naming | First-fire behaviour |
-|---|---|---|
-| Subscribe only, never fire | `on_changed(fn)` / `observe(fn)` / `on_destroy(fn)` / `on_click(fn)` | Not invoked |
-| Fire once, then keep observing | `bind(fn)` | Synchronously invoked once |
-| RAII side effect | `Effect e{fn}` | Construction fires once |
+| Shape | Naming | 首次触发行为 |
+| --- | --- | --- |
+| 订阅仅用于接收，永不触发 | `on_changed(fn)` / `observe(fn)` / `on_destroy(fn)` / `on_click(fn)` | 未被调用 |
+| 触发一次，之后持续观察 | `bind(fn)` | 同步调用一次 |
+| RAII 的副作用 | `Effect e{fn}` | 构造函数仅在一次初始化时触发。 |
 
-This naming contract is pinned in [`lifecycle.md`](./lifecycle.md)
-L-19; this document just restates it.
+此命名契约固定于 [`lifecycle.md`](./lifecycle.md) L-19；本文档仅重述该契约。
 
 ---
 
-## 4. Errors and diagnostics (see also P0-α.2 error model)
+## 4. 错误和诊断（另见 P0-α.2 错误模型）
 
-### S-30: compile-time diagnostic priority
+### S-30: 编译时诊断优先级
 
-Ordered by "how readable to the user", template entry points MUST
-satisfy at least the first two:
+按“对用户可读性”排序，模板入口点必须至少满足前两个条件：
 
-1. **`concept` constraints**: appearing in the template parameter
-   list — IDEs immediately surface "constraint not satisfied".
-2. **`static_assert` fallback**: inside the template body, with a
-   **one-line** explanation of the issue and a suggestion.
-3. **SFINAE / `requires` clauses**: only as internal implementation
-   detail, never as the first user-facing diagnostic line.
+1. **`concept` 约束**：出现在模板参数列表中 —— IDE 会立即提示 "约束未满足"。
+2. **`static_assert` fallback**：在模板体内，用 **一行** 说明问题并提出建议。
+3. **SFINAE / `requires` 子句**：仅作为内部实现细节，绝不在用户面向的诊断信息中作为首行出现。
 
-Anti-pattern (30-frame SFINAE):
+反模式（30帧 SFINAE）：
 ```cpp
 template<typename Fn>
 auto AsyncCommand::Builder::action(Fn fn) {
@@ -427,7 +243,7 @@ auto AsyncCommand::Builder::action(Fn fn) {
 }
 ```
 
-Correct:
+正确：
 ```cpp
 template<typename Fn>
     requires AsyncActionFn<Fn, T>     // S-30 line 1
@@ -439,107 +255,72 @@ auto Builder::action(Fn fn) {
 }
 ```
 
-### S-31: runtime error messages must be locatable
+### S-31：运行时错误信息必须可定位
 
-A thrown exception's `what()` MUST contain:
-- **What**: what happened ("reactive cycle detected").
-- **Where**: location clue (node debug name / file / function).
-- **How**: a hint about the next step ("check Effect that writes
-  its own dependency").
+抛出的异常必须在 `what()` 中包含：
+- **什么**: 发生了什么 ("反应循环检测到").
+- **位置**：位置线索（节点调试名称 / 文件 / 函数）。
+- **如何**：一个关于下一步的提示（“检查写入自身依赖的 Effect”）。
 
-`CircularDependencyError` already complies (carries the node-name
-list). `OperationCancelled` is regular control flow and does not
-need a "where".
+`CircularDependencyError` 已经符合（携带节点名列表）。`OperationCancelled` 是常规控制流，不需要 "where"。
 
-### S-32: exceptions inside observers MUST be swallowed
+### S-32: 所有观察者内部的异常必须被捕获并忽略
 
-Per [`lifecycle.md`](./lifecycle.md) L-13: exceptions thrown from a
-user callback during a signal emit MUST be swallowed by the framework.
-A misbehaving handler **MUST NOT** prevent later handlers from
-running.
+根据 [`lifecycle.md`](./lifecycle.md) L-13：在信号发出过程中，从用户回调抛出的异常必须被框架捕获。行为不端的处理程序 **不得** 阻止后续处理程序的执行。
 
-The reactive subsystem's `recompute()` is the exception: an
-exception is propagated back to `Graph::pull`, which restores the
-node to `Clean` and rethrows.
+响应式子系统的 `recompute()` 是一个特例：异常会被传播回 `Graph::pull`，该函数将节点恢复为 `Clean` 状态并重新抛出。
 
-### S-33: adapter `platform_name` and unsupported-widget contract
+### S-33: adapter `platform_name` 和未支持的 widget 契约
 
-`IViewAdapter::platform_name()` returns a **stable lowercase id**
-that matches `IView::kind()` exactly:
+`IViewAdapter::platform_name()` 返回一个 **稳定的 lowercase id**，与 `IView::kind()` 完全匹配：
 
-| Adapter | `platform_name()` | `IView::kind()` |
-|---------|-------------------|------------------|
-| Qt6     | `"qt6"`           | `"qt6"`          |
-| AppKit  | `"appkit"`        | `"appkit"`       |
-| UIKit   | `"uikit"`         | `"uikit"`        |
-| Fake    | `"fake"`          | `"fake"`         |
+| 适配器 | `platform_name()` | `IView::kind()` |
+| --------- | ------------------- | ------------------ |
+| Qt6 | `"qt6"` | `"qt6"` |
+| AppKit | `"appkit"` | `"appkit"` |
+| UIKit | `"uikit"` | `"uikit"` |
+| Fake | `"fake"` | `"fake"` |
 
-Reason: trace events / diagnostic sinks / log filters / showcase
-routing all match on the `platform_name()` string. Mixing case
-breaks "filter logs by platform" regexes. New adapters MUST follow
-the lowercase id rule.
+由于跟踪事件、诊断接收器、日志过滤器和展示路由均通过 `platform_name()` 字符串进行匹配，混合大小写会破坏 "按平台过滤日志" 的正则表达式。新适配器必须遵循小写 ID 规则。
 
-**Unsupported-widget behaviour**: every `set_*` / `get_*` /
-`on_*_changed` / `on_click` that receives a widget class outside
-the adapter's support matrix MUST go through the corresponding
-`warn_unsupported_(op, native)` helper and emit one warning line:
+**不支持的控件行为**：每个接收到适配器不支持的控件类的 `set_*` / `get_*` / `on_*_changed` / `on_click` 操作，必须通过对应的 `warn_unsupported_(op, native)` 辅助函数，并发出一行警告信息：
 
 ```
 <op>: no binding path for widget class '<cls>'      # Qt6 side
 <op>: no binding path for view class '<cls>'        # AppKit / UIKit side
 ```
 
-Routed via `aria::runtime::Logger::warn(category, msg)` with the
-category set to `"qt_adapter"` / `"appkit_adapter"` /
-`"uikit_adapter"`. After the warn, the adapter MUST safely return
-with a "zero subscription `Subscription{}`" / "default value 0 / false
-/ empty string"; throwing or accessing `nullptr` is forbidden.
+通过 `aria::runtime::Logger::warn(category, msg)` 路由，其中 category 设置为 `"qt_adapter"` / `"appkit_adapter"` / `"uikit_adapter"`。在发出警告后，适配器 MUST 安全地返回一个 "零订阅 `Subscription{}`" / "默认值 0 / false / 空字符串"；禁止抛出或访问 `nullptr`。
 
-Reasons:
-- Old design on AppKit / UIKit was `if (![o isKindOfClass:...]) return {};`
-  — silent early return — leaving ViewModels bound to the wrong
-  widget with no clue. That is exactly the kind of "dark hole" a
-  top-tier framework must not have.
-- The three adapters' unsupported paths must be **symmetric**: same
-  op + same widget mismatch → same warn format → same safe return
-  value. A host's tests cover all three platforms with one body of
-  code.
-- The warn is not rate-limited. Adapters are hot paths but the
-  unsupported branch only fires when "the user bound the wrong
-  widget" — a real diagnostic signal that should not be throttled
-  away.
+原因：
+- 旧版 AppKit / UIKit 设计中使用 `if (![o isKindOfClass:...]) return {};` —— 静默提前返回 —— 导致 ViewModels 绑定到错误的 widget 且毫无提示。这正是顶级框架绝不能存在的“黑暗地带”。
+- 三个适配器的不支持路径必须是**对称**的：相同的 op 加相同的 widget 不匹配 → 相同的警告格式 → 相同的安全返回值。一个宿主的测试用一套代码覆盖所有三个平台。
+- 该警告未进行速率限制。适配器是热点路径，但不受支持的分支仅在“用户绑定错误控件”时触发——这是一个真实的诊断信号，不应被压制。
 
 ---
 
-## 5. Deprecation and compatibility
+## 5. 废除与兼容性
 
-### S-40: the project ships zero `deprecated` APIs
+### S-40: 项目不提供任何 `deprecated` API
 
-Aria follows semantic versioning; **during evolution
-we keep no deprecated aliases**. Every P0/P1 closure breaks all call
-sites outright in the same commit, and migrates the adapters, tests,
-and documentation snippets in that commit too.
+Aria 遵循语义化版本控制；**在演进过程中我们不保留已弃用的别名**。每个 P0/P1 闭包在同一提交中会直接破坏所有调用点，并在同一提交中迁移适配器、测试用例和文档片段。
 
-Reasons:
-- A deprecated alias is "tomorrow's debt".
-- The project goal is "best in class" — tolerating a deprecated
-  block tolerates an inelegant block of code in the tree.
-- During the no-external-user evolution window, this is the cleanest
-  approach.
+原因：
+- 一个已弃用的别名是 "tomorrow's debt"。
+- 项目目标是“最佳同类”——容忍一个已弃用的块，即容忍树中一个不优雅的代码块。
+- 在无外部用户演进窗口期间，这是最干净的方案。
 
-### S-41: source MUST NOT contain version literals
+### S-41: 源代码中不得包含版本字面量
 
-- Source code / headers / inline docs / commit messages MUST NOT
-  contain version literals like `v2.x`, `since 1.x`, `v1.x`.
-- Version evolution lives only in `CHANGELOG.md` and `README.md`.
-- Comments, documentation, and tests MUST be in English. Chinese is
-  permitted only in the Chinese localised README (`README.md`).
+- 源代码 / 头文件 / 内联文档 / 提交信息中不得包含版本字面量，如 `v2.x`、`since 1.x`、`v1.x`。
+- 版本演进仅记录在 `CHANGELOG.md` 和 `README.md` 中。
+- 注释、文档和测试必须使用英文。中文仅允许在中文本地化的 README（`README.md`）中使用。
 
 ---
 
-## 6. Style checklist (PR review checklist)
+## 6. 风格检查清单（PR 审查清单）
 
-Before merging any PR, self-review:
+在合并任何 PR 之前，请进行自我审查：
 
 ```
 [ ] Public APIs do not require the user to write aria::reactive::* / aria::detail::*
@@ -555,8 +336,6 @@ Before merging any PR, self-review:
 
 ---
 
-## 7. Document governance
+## 7. 文档治理
 
-Style adjustments MUST flow as **doc change → code change → test
-change**; the reverse is not allowed (avoids "code drifts first,
-docs catch up later").
+样式调整必须按照 **文档变更 → 代码变更 → 测试变更** 的顺序进行；反向操作不允许（避免“代码先漂移，文档随后跟进”）。

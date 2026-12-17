@@ -1,30 +1,24 @@
-# Localization and application composition
+# 本地化与应用装配
 
-Two optional modules extend Aria without adding UI, networking or JSON dependencies:
+两个可选模块在不引入UI、网络或JSON依赖项的情况下扩展Aria功能：
 
-| Build option | Installed target | Public include |
-|---|---|---|
+| 构建选项 | 已安装的目标 | 公共头文件 |
+| --- | --- | --- |
 | `ARIA_BUILD_I18N=ON` | `aria::i18n` | `<aria/i18n/i18n.hpp>` |
 | `ARIA_BUILD_APP=ON` | `aria::app` | `<aria/app/app.hpp>` |
 
-They are independent. The `aria::aria` aggregate continues to contain the base
-layers only. Enable the options when building the SDK, then request the required
-components in the application:
+它们是独立的。`aria::aria` 聚合体仅继续包含基础图层。在构建 SDK 时启用选项，然后在应用程序中请求所需的组件：
 
 ```cmake
 find_package(aria CONFIG REQUIRED COMPONENTS i18n app)
 target_link_libraries(my_app PRIVATE aria::i18n aria::app)
 ```
 
-## Explicit locale ownership
+## 语言环境的归属
 
-For a live language or theme switch, keep the selection in the application
-context and derive visible values from it. Group dependent changes with
-`aria::batch` so observers never render a partially updated combination.
-Keep native fonts and colors in the host; share stable keys, not widgets.
+对于实时语言或主题切换，保持选择在应用程序上下文中，并从其派生可见值。使用 `aria::batch` 将依赖变更分组，以便观察者从不渲染部分更新的组合。在宿主中保留原生字体和颜色；共享稳定键，而非控件。
 
-Create a `LocaleContext` for an application or a window and pass its shared
-pointer to Features. There is no process-global translation backend.
+为应用程序或窗口创建一个 `LocaleContext`，并将其共享指针传递给 Features。没有进程全局的翻译后端。
 
 ```cpp
 auto catalog = std::make_shared<aria::i18n::XmlCatalog>(resource_directory, "zh-CN");
@@ -37,51 +31,21 @@ texts.text(title, "title");
 locale->set_language("zh-CN");
 ```
 
-`TextBindings` owns subscriptions. Destroy it or call `clear()` to detach them.
-It can be composed with an existing `binding::Feature`; no subclass or change
-to the Feature ABI is required. `localize(fn)` tracks reactive values read by
-the callback, including the language, catalog revision and formatting arguments.
-Keep callback captures alive for the binding lifetime. A `text()` binding also
-checks its target property's node lifetime before writing.
+`TextBindings` 持有订阅。销毁它或调用 `clear()` 即可解除订阅。它可以与现有的 `binding::Feature` 组合，不必派生子类或修改 Feature 的 ABI。`localize(fn)` 会跟踪回调读取的响应式值，包括语言、词典修订号和格式化参数。回调捕获的对象必须在绑定期间保持有效。`text()` 绑定还会在写入前检查目标属性的节点是否仍存活。
 
-The default `DomainFirst` lookup order preserves the AriaTools resource policy:
-requested domain/current language, requested domain/default language, common
-domain/current language, common domain/default language. `LanguageFirst` checks
-the common domain in the current language before falling back to the default
-language. Empty strings count as present translations. `lookup_exact()` does
-no fallback; `find()` returns `expected<optional<string>, CatalogError>`, and
-`tr()` returns a `[domain/key]` marker for a missing key or throws on damaged
-resources. An empty domain skips the domain-specific candidates and uses the
-configured common domain; with no common domain configured it is a miss.
+默认的 `DomainFirst` 查找顺序保留了 AriaTools 资源策略：请求域/当前语言，请求域/默认语言，公共域/当前语言，公共域/默认语言。`LanguageFirst` 会在回退到默认语言前检查公共域的当前语言。空字符串被视为存在的翻译。`lookup_exact()` 不进行回退；`find()` 返回 `expected<optional<string>, CatalogError>`，而 `tr()` 在键缺失时返回 `[domain/key]` 标记或在损坏资源时抛出异常。空域会跳过域特定的候选项并使用配置的公共域；若未配置公共域则视为未找到。
 
-`XmlCatalog` reads `root/domain/strings.xml` and
-`root/domain/strings_<locale>.xml`. Its documented XML subset supports UTF-8,
-entities (including supplementary Unicode code points), comments and CDATA.
-Duplicate keys, malformed XML, DTDs, nested markup and unsupported attributes
-are reported as errors. It is not an Android resource compiler or a general XML
-parser. Pluralization, ICU formatting, operating-system locale detection and
-packaged-resource extraction remain application/backend responsibilities.
+`XmlCatalog` 读取 `root/domain/strings.xml` 和 `root/domain/strings_<locale>.xml`。其文档说明的 XML 子集支持 UTF-8、实体（包括补充 Unicode 码位）、注释和 CDATA。重复的键、格式错误的 XML、DTD、嵌套标记和不支持的属性将作为错误报告。它不是 Android 资源编译器或通用 XML 解析器。复数形式、ICU 格式化、操作系统区域检测和打包资源提取仍由应用/后端负责。
 
-Resources load lazily. `reload()` validates all tables previously requested by
-that catalog before replacing cached data; on failure it preserves the cache
-and the context revision. Domains not yet requested remain lazy. Available
-languages are a union of resource filenames, not a guarantee of completeness.
-Custom resource formats implement `Catalog` with the same exact-lookup contract.
+资源按需加载。`reload()` 会在替换缓存数据之前验证该目录之前请求的所有表；失败时保留缓存和上下文版本。尚未请求的域保持按需加载。可用语言是资源文件名的集合，而非完整性的保证。自定义资源格式通过实现 `Catalog` 来遵循相同的精确查找契约。
 
-Use locale contexts and their reactive bindings on the reactive graph's owner
-thread. `XmlCatalog` synchronizes its own cache, which does not make a
-`LocaleContext` safe to read from a worker. Capture a language string before
-dispatching work, or return to the UI executor before translating UI state.
+在反应图的所属线程上使用 locale 上下文及其响应式绑定。`XmlCatalog` 同步其自身的缓存，这使得从 worker 线程读取 `LocaleContext` 不安全。在分发工作前捕获语言字符串，或在翻译 UI 状态前返回到 UI 执行器。
 
-## Module and Feature ownership
+## 模块与功能实例的所有权
 
-`ModuleRegistry<T>` stores an application-defined module object with a
-`ModuleDescriptor { id, order }`. `ordered()` is stable for equal priorities;
-duplicate IDs and null module objects are rejected. A module is not required
-to own a page or inherit a framework interface. Applications keep business
-metadata such as menu labels, permissions and platform view builders.
+`ModuleRegistry<T>` 存储应用程序定义的模块对象，其包含一个 `ModuleDescriptor { id, order }`。`ordered()` 在优先级相等时保持稳定；重复的 ID 和空模块对象将被拒绝。模块不需要拥有页面或继承框架接口。应用程序保留业务元数据，如菜单标签、权限和平台视图构建器。
 
-`FeatureProvider<Context>` takes the application's context by reference:
+`FeatureProvider<Context>` 通过引用获取应用程序的上下文：
 
 ```cpp
 aria::app::FeatureProvider<AppContext> views{context};
@@ -94,57 +58,25 @@ auto page = views.create("notes");       // fresh instance
 auto typed = views.get_as<NotesVm>("notes"); // checked dynamic cast
 ```
 
-The context must outlive the provider. A null factory result is not cached;
-exceptions also permit a later retry. Unknown IDs return null. Recursive
-construction of the same ID throws `logic_error`. Removing a registration
-invalidates that cached instance; unrelated registrations preserve other
-cached instances. Existing external shared pointers continue to own their VM.
-During provider destruction, `get()` and `create()` return null and `add()`
-rejects new factories. Cached VM destructors can safely query the closing
-provider without rebuilding its cache.
+上下文必须比提供者活得更久。空工厂结果不会被缓存；异常也允许之后重试。未知ID返回null。相同ID的递归构造会抛出`logic_error`。移除注册会使其缓存实例失效；其他无关注册会保留其他缓存实例。现有的外部共享指针继续拥有其VM。在提供者销毁期间，`get()`和`create()`返回null，`add()`拒绝新的工厂。缓存的VM析构函数可以安全地查询正在关闭的提供者，而无需重建其缓存。
 
-`ModuleLifecycle::start(steps)` stages cleanup handles. If a step throws, all
-earlier steps are released in reverse order; a later start can retry. A step
-must use its own RAII guards for partial work before returning its handle.
-`stop()` and destruction release successful steps in reverse order. It does
-not undo arbitrary external effects or load shared-library plugins.
+`ModuleLifecycle::start(steps)` 暂存各步骤返回的清理句柄。某一步抛出异常时，按逆序释放之前完成的步骤，之后可再次启动。步骤在返回句柄前必须自行用 RAII 保护尚未完成的工作。`stop()` 和析构都会按逆序释放成功完成的步骤。它不会撤销任意外部副作用，也不负责加载动态库插件。
 
-## Contributions, slots and typed navigation targets
+## 扩展项、挂载槽与强类型导航目标
 
-`ExtensionRegistry<Key, Value>` provides a single enabled contribution per key,
-duplicate detection, enable/disable, snapshots and change subscriptions.
-`add()` returns an `aria::Subscription`; **store the handle** for as long as
-the contribution should be registered. Explicit removal followed by re-use of
-the same key is safe: releasing the old handle cannot remove the replacement.
-`snapshot()` preserves registration order. Callback failures follow Aria's
-existing callback-failure reporting channel.
+`ExtensionRegistry<Key, Value>` 提供每个键一个启用的贡献、重复检测、启用/禁用、快照和变更订阅。`add()` 返回一个 `aria::Subscription`；**保留句柄**，直到贡献应被注册。显式移除后重新使用相同键是安全的：释放旧句柄不会移除替换项。`snapshot()` 保留注册顺序。回调失败通过 Aria 现有的回调失败报告通道进行报告。
 
-`MountRegistry<Context>` builds on this mechanism. `provide(slot, provider_id,
-factory)` registers a VM factory; `resolve(slot)` returns its provider ID and
-VM. `resolve<Interface>(slot, payload)` requires a successful dynamic cast and
-`Interface::on_mount(payload)` returning true. The payload type is unrestricted
-and does not impose a JSON dependency. Missing/disabled slots, null factory results,
-wrong interfaces and rejected payloads produce no mount. Factory exceptions
-propagate to the caller.
+`MountRegistry<Context>` 基于此机制。`provide(slot, provider_id, factory)` 注册一个 VM 工厂；`resolve(slot)` 返回其 provider ID 和 VM。`resolve<Interface>(slot, payload)` 要求动态转换成功且 `Interface::on_mount(payload)` 返回 true。payload 类型不限制，不引入 JSON 依赖。缺失/禁用的 slot、空工厂结果、错误接口和被拒绝的 payload 不会触发挂载。工厂异常会传播至调用者。
 
-Resolution snapshots the selected registration before calling user code. A
-factory may remove or replace itself; the current resolution still uses that
-snapshot, and subsequent resolutions see the new state. Change notifications
-allow hosts to refresh when another module toggles or removes a contribution.
+解析时会先快照选定的注册信息，然后再调用用户代码。工厂可能会移除或替换自己；当前解析仍使用该快照，后续解析将看到新的状态。变更通知允许宿主在另一个模块切换或移除贡献时进行刷新。
 
-`TypedRouteRegistry<Context>` similarly resolves factories by interface type
-and calls `Interface::on_navigate(payload)`. The application then pushes the
-resolved VM through the existing `binding::Navigator`, optionally wrapping it
-with business or platform presentation metadata. Module IDs, slot names,
-window presentation and concrete view construction remain outside this module.
+`TypedRouteRegistry<Context>` 类似地通过接口类型解析工厂，并调用 `Interface::on_navigate(payload)`。应用程序随后将解析得到的 VM 通过现有的 `binding::Navigator` 推送出去，可选地包装业务或平台展示元数据。模块 ID、槽位名称、窗口展示和具体视图构造仍在此模块之外。
 
-All registries, registration handles and lifecycle operations belong to one
-application thread. They do not provide thread-safe dynamic plugin unloading.
+所有注册表、注册句柄和生命周期操作均属于一个应用程序线程。它们不提供线程安全的动态插件卸载功能。
 
-## Navigation and ownership
+## 导航与生命周期
 
-A CLI can invoke the same feature directly. For a stack-based host, include
-`aria/binding/navigation.hpp` and keep a `Navigator` on its owner thread.
+CLI 可直接调用相同功能。对于基于栈的宿主，包含 `aria/binding/navigation.hpp` 并在其所属线程上保留一个 `Navigator`。
 
 ```cpp
 aria::binding::Navigator stack;
@@ -154,31 +86,14 @@ auto selected = stack.current.get();
 stack.pop();
 ```
 
-A push replaces the current presentation, not the stored domain state. Use
-`Presentation::Modal` for separate dismissal and `pop_to_root()` to return
-to the root. A caller can request `push_for_result<R>`; `dismiss_with` supplies
-the result and a plain pop resolves with no value. Never block the event loop
-waiting for the result. A popped entry cancels its **entry** token independently
-of work owned by a cached feature. `register_route` and `route` map paths to
-factories; keep parsing, presentation and authorization at the host boundary.
-See [the declarations](../../modules/binding/include/aria/binding/navigation.hpp)
-for arguments, overloads and ownership.
+推送会替换当前的展示，而非存储的域状态。使用 `Presentation::Modal` 实现独立的关闭，使用 `pop_to_root()` 返回到根节点。调用者可以请求 `push_for_result<R>`；`dismiss_with` 提供结果，普通弹出则无值。绝不要阻塞事件循环等待结果。弹出的条目会独立于缓存特性所拥有的工作取消其 **entry** 令牌。`register_route` 和 `route` 将路径映射到工厂；在宿主边界保持解析、展示和授权。参见 [声明](../../modules/binding/include/aria/binding/navigation.hpp) 获取参数、重载和所有权信息。
 
-## Migrating existing applications
+## 迁移已有应用
 
-1. Introduce an explicit shared locale context in the application service
-   assembly. Keep resource paths, default languages and fallback order stable.
-2. Replace copied XML/translation engines with `XmlCatalog` and `LocaleContext`.
-   Replace VM-specific language subscriptions with composed `TextBindings`.
-3. Replace local registry/cache containers with the application module. Keep
-   thin bridges where the application owns JSON payloads or page presentation.
-4. Hold registration handles at the module/application scope, use rollback
-   guards during startup, and destroy contributions before their services.
-5. Validate real resource bundles and installed SDK consumption, then test
-   locale isolation, VM destruction, startup failure/retry and slot removal.
+1. 在应用程序服务组件中引入显式的共享区域设置上下文。保持资源路径、默认语言和回退顺序稳定。
+2. 替换复制的 XML/翻译引擎为 `XmlCatalog` 和 `LocaleContext`。将 VM 特定的语言订阅替换为组合的 `TextBindings`。
+3. 替换本地注册表/缓存容器为应用程序模块。保持应用拥有 JSON 负载或页面展示的薄桥。
+4. 在模块/应用作用域中保留注册句柄，启动时使用回滚保护，并在服务销毁前销毁贡献。
+5. 验证真实资源包和已安装 SDK 的使用情况，然后测试语言环境隔离、虚拟机销毁、启动失败/重试以及插槽移除。
 
-Consumers need an SDK actually built with these options. A lockfile pointing
-to an older released Aria does not gain new components automatically. During
-development use an explicit local SDK prefix or source override and compatible
-ForgeRecipes tooling; update release locks only when the corresponding
-framework and recipe releases exist.
+消费者需要一个实际使用这些选项构建的 SDK。指向较旧 Aria 发布版的锁文件不会自动获取新组件。在开发期间，请使用显式的本地 SDK 前缀或源覆盖，并配合兼容的 ForgeRecipes 工具；仅在对应的框架和配方发布版存在时才更新发布锁。

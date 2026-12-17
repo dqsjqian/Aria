@@ -1,13 +1,10 @@
-# Validation
+# 数据校验
 
-Use `Validator<T>` on a `Property<T>` for a single field. Add `FormValidator`
-when several fields decide whether an action is allowed. Check **both** validity
-and pending work before submitting, whether the caller is a CLI or a widget.
+使用 `Validator<T>` 在一个 `Property<T>` 上用于单个字段。当多个字段决定某个操作是否被允许时，添加 `FormValidator`。在提交之前，无论调用者是 CLI 还是 widget，都要检查 **两者** 的有效性及待处理工作。
 
-## One field
+## 单字段校验
 
-Link `aria::core`. Keep the subscription: `bind()` sends the initial value,
-but dropping its handle stops later notifications.
+链接 `aria::core`。保持订阅：`bind()` 会发送初始值，但丢弃其句柄将停止后续通知。
 
 ```cpp
 #include <aria/validator.hpp>
@@ -32,18 +29,17 @@ int main() {
 }
 ```
 
-| Need | Use |
-|---|---|
-| Reject a value or advise without blocking | `must(predicate, message, id)` adds an error; `should(...)` adds a warning. |
-| Generate a message from the input | `rule(fn, id)` accepts a function returning `std::optional<std::string>`; `std::nullopt` passes. `rules({...})` installs a group. |
-| Decide when to show feedback | Call `touch()` on interaction and `reset_touched()` to clear it. `reset_dirty()` makes the current value the baseline. |
-| Find a specific failure | Inspect `errors`, `warnings`, `first_error()`, `errors_for(path)` or `has_error_with_rule(id)` on the state. |
-| Support older consumers | `result().get()` returns a `ValidationResult` with `valid`, `errors` and `error_messages()`, without pending, touched or dirty flags. |
+| 需求 | 用法 |
+| --- | --- |
+| 拒绝一个值或建议而不阻塞 | `must(predicate, message, id)` 添加一个错误；`should(...)` 添加一个警告。 |
+| 请提供需要转换为消息的输入内容。 | `rule(fn, id)` 接受一个返回 `std::optional<std::string>` 的函数；`std::nullopt` 表示传递。`rules({...})` 安装一组规则。 |
+| 在适当的时候显示反馈。 | 调用 `touch()` 来标记交互，调用 `reset_touched()` 来清除标记。`reset_dirty()` 使当前值成为基准值。 |
+| 找到特定的失败原因。 | 检查状态上的 `errors`、`warnings`、`first_error()`、`errors_for(path)` 或 `has_error_with_rule(id)`。 |
+| 支持旧版消费者 | `result().get()` 返回一个 `ValidationResult`，包含 `valid`、`errors` 和 `error_messages()`，不包含 pending、touched 或 dirty 标志。 |
 
-## Cross-field rules
+## 跨字段校验
 
-Link `aria::binding`. Track every field the rule reads. Declare the form after
-those fields so its stored predicate never outlives the values it borrows.
+链接 `aria::binding`。跟踪规则读取的每个字段。在这些字段之后声明表单，使得其存储的谓词的生命周期永远不会长于它借用的值。
 
 ```cpp
 #include <aria/binding/form.hpp>
@@ -70,11 +66,9 @@ int main() {
 }
 ```
 
-## Async validation
+## 异步校验
 
-For a remote check use `AsyncValidator<T>` from `aria/async/async_validator.hpp`
-with `aria::async`. Its factory takes the value **then** the cancellation token.
-This example uses inline executors and a local rule to make the result repeatable.
+远程校验使用 `aria/async/async_validator.hpp` 中的 `AsyncValidator<T>`，并链接 `aria::async`。工厂先接收待校验的值，**再**接收取消令牌。示例使用内联执行器和本地规则，便于复现结果。
 
 ```cpp
 #include <aria/async/async_validator.hpp>
@@ -100,15 +94,8 @@ int main() {
 }
 ```
 
-`attach_to` checks the current value immediately. New input cancels the prior
-run and drops stale results (V-1). Pending lasts until settlement (V-2).
-Cancellation does not add an error (V-3); failures carry a field and rule key
-(V-4). Repeated identical values do not start another run (V-5). Releasing
-the connection or destroying the driver cancels its current work (V-6).
+`attach_to` 会立即检查当前值。新输入会取消之前的运行并丢弃过时结果（V-1）。待处理状态持续到结算（V-2）。取消操作不会添加错误（V-3）；失败会携带一个字段和规则键（V-4）。重复的相同值不会启动另一次运行（V-5）。释放连接或销毁驱动会取消其当前工作（V-6）。
 
-Attach and detach on the graph thread. The executors must outlive queued work.
-Only use manual `begin_pending()` and `end_pending()` when the application owns
-the check, including rejecting stale results. Do not also drive the same check
-manually when `AsyncValidator` owns it.
+在依赖图线程上进行附加和分离。执行器必须存活于已排队的工作之后。仅在应用程序拥有检查权时（包括拒绝过期结果），才手动使用 `begin_pending()` 和 `end_pending()`。当 `AsyncValidator` 拥有检查时，不要手动驱动相同的检查。
 
-[Reactive state](reactive-core.md) · [Async execution](async.md) · [Error model](../reference/error-model.md)
+[响应式状态](reactive-core.md) · [异步执行](async.md) · [错误模型](../reference/error-model.md)

@@ -1,10 +1,10 @@
-# JNI / Android Adapter
+# Android 与 JNI 适配器
 
-Aria supports two distinct Android integration shapes. Use the typed `JniAdapter` path for classic Android `View` objects; use a side-channel only when a UI host such as Jetpack Compose has no addressable view object for `BindingEngine` to bind.
+Aria 支持两种不同的 Android 集成方式。使用类型化的 `JniAdapter` 路径来处理传统的 Android `View` 对象；仅在 UI 主机（如 Jetpack Compose）没有可供 `BindingEngine` 绑定的可寻址视图对象时，才使用侧通道。
 
-## Typed View-backed path
+## 传统 Android View：使用强类型绑定
 
-`JniAdapter` implements the same typed `IViewAdapter` surface as the other first-party adapters. Its host-side contract test pins the class shape; the View-backed runtime lab in AriaTools is the behavioral gate. For Android `View`-backed screens, construct the adapter and wire properties and commands through `BindingEngine`; do not replace typed values with a string-keyed property protocol.
+`JniAdapter` 实现了与其他第一方适配器相同的类型化的 `IViewAdapter` 接口。其宿主端契约测试固定了类的形状；AriaTools 中的 View 支持运行时实验室是行为的门禁。对于 Android `View` 支持的屏幕，应通过 `BindingEngine` 构造适配器并绑定属性和命令，不要使用字符串键的属性协议替换类型值。
 
 ```cpp
 // Called on the Android UI thread with real android.view.View objects.
@@ -24,16 +24,16 @@ adapter->notify_text_changed(name_view, new_text);
 adapter->notify_click(submit_view);
 ```
 
-`on_*_changed` installs the C++ subscription; the Java/Kotlin listener forwards the native event through the matching `notify_*` method. Listener ownership remains on Android while `BindingEngine` stays typed.
+`on_*_changed` 安装 C++ 订阅；Java/Kotlin 监听器通过对应的 `notify_*` 方法将原生事件转发。监听器所有权保留在 Android，而 `BindingEngine` 保持类型化。
 
-`JniView` owns a JNI global reference, so its C++ wrapper must follow the native screen's lifetime. The end-to-end View-backed lab belongs to [AriaTools](https://github.com/dqsjqian/AriaTools), Aria's flagship cross-platform application for Qt, iOS, Android, and Web.
+`JniView` 拥有一个 JNI 全局引用，因此其 C++ 封装必须遵循原生屏幕的生命周期。端到端的 View-backed 实验室属于 [AriaTools](https://github.com/dqsjqian/AriaTools)，Aria 的旗舰跨平台应用，适用于 Qt、iOS、Android 和 Web。
 
-## Lists: RecyclerView
+## 列表与 RecyclerView
 
-`JniListSource<T>` is the Android counterpart of Qt6's `ObservableListModel`, UIKit's `ObservableTableSource` and the AppKit table source. It accepts any source satisfying `aria::ListSourceOf<L, T>` — `ObservableList`, `FilteredList`, `SortedList`, `MappedList`, `DistinctList`, `PagedList`, `GroupedList` — and turns `ListChange<T>` events into RecyclerView notifications:
+`JniListSource<T>` 是 Android 中对应 Qt6 的 `ObservableListModel`、UIKit 的 `ObservableTableSource` 以及 AppKit 表格源的类。它接受任何满足 `aria::ListSourceOf<L, T>` 的源 —— `ObservableList`、`FilteredList`、`SortedList`、`MappedList`、`DistinctList`、`PagedList`、`GroupedList` —— 并将 `ListChange<T>` 事件转换为 RecyclerView 的通知：
 
-| `ListChangeKind` | RecyclerView call |
-|---|---|
+| `ListChangeKind` | RecyclerView 调用 |
+| --- | --- |
 | `Insert` | `notifyItemInserted(position)` |
 | `Remove` | `notifyItemRemoved(position)` |
 | `Replace` | `notifyItemChanged(position)` |
@@ -41,12 +41,12 @@ adapter->notify_click(submit_view);
 | `Move` | `notifyItemMoved(from, to)` |
 | `Reset` | `notifyDataSetChanged()` |
 
-Rows stay `std::shared_ptr<T>`, so item identity — and therefore selection and per-row diffing — survives the hop. Do **not** join items into one string and split them in Kotlin: that discards exactly what this bridge exists to preserve.
+行保持为 `std::shared_ptr<T>`，因此项身份——以及因此的选择和逐行差异比较——在跨语言传输后仍得以保留。**不要**将项合并为一个字符串并在 Kotlin 中拆分：这会丢弃该桥接器存在的目的。
 
-The bridge is split in two, and the split is deliberate:
+桥被分为两部分，这种分割是有意为之的：
 
-- **`JniListSource<T>`** (`JniListSource.hpp`) owns the snapshot and the diffing, and has **no `<jni.h>` dependency**. Its row arithmetic therefore runs in the ordinary host test suite (`jni_list_source` in `ctest`), unlike the rest of this adapter, which can only be static-asserted without a live VM.
-- **`JniRecyclerNotifier`** (`JniRecyclerNotifier.hpp`) is the JNI half: it holds a global ref to the managed `RecyclerView.Adapter`, resolves the `notifyItem*` method IDs once, and exposes `sink()`.
+- **`JniListSource<T>`** (`JniListSource.hpp`) 拥有快照和差异计算，并且**没有 `<jni.h>` 依赖**。因此其行运算在普通的宿主测试套件（`jni_list_source` 在 `ctest`）中运行，不同于此适配器的其余部分，它们只能在没有活 VM 的情况下进行静态断言。
+- **`JniRecyclerNotifier`** (`JniRecyclerNotifier.hpp`) 是 JNI 部分：它持有一个全局引用到托管的 `RecyclerView.Adapter`，一次解析 `notifyItem*` 方法 ID，并暴露 `sink()`。
 
 ```cpp
 // On the Android UI thread. `adapter` is the Kotlin RecyclerView.Adapter.
@@ -59,42 +59,42 @@ auto rows = std::make_unique<aria::adapters::jni::JniListSource<Movie>>(
     vm.movies, notifier->sink());
 ```
 
-Then forward the managed adapter's overrides back through JNI:
+然后将托管适配器的重写方法通过 JNI 原样转发：
 
-| Kotlin override | C++ call |
-|---|---|
+| Kotlin 重写方法 | C++ 调用 |
+| --- | --- |
 | `getItemCount()` | `rows->item_count()` |
 | `onBindViewHolder(holder, position)` | `rows->at(position)` |
 
-`at()` returns `nullptr` for an out-of-range position rather than throwing, because the managed side may ask about a row a pending notification has already removed. `reload()` resyncs from the source and raises a single `notifyDataSetChanged()` — the escape hatch for an adapter re-attached after a configuration change.
+`at()` 返回 `nullptr` 而不是抛出异常，因为管理端可能会查询一个已被待处理通知移除的行。`reload()` 会从源重新同步并触发一次 `notifyDataSetChanged()` —— 这是适配器在配置变更后重新附加时的逃生口。
 
-Two contracts worth stating explicitly:
+两个契约需要明确说明：
 
-- **Threading.** RecyclerView mutation must happen on the main looper. `JniListSource` does **not** hop threads — Aria owns no looper abstraction, and adding one would exceed an adapter's remit. The sink runs on whichever thread emitted the change, so if your producer can emit off-main, wrap `sink()` in a lambda that posts to a `Handler`. The `shared_ptr<T>` is resolved at emit time, so a deferred sink still sees the row that was live when the change was announced.
-- **`notifyItemMoved` takes the raw `(from, to)` pair.** Unlike `QAbstractItemModel::beginMoveRows`, it needs no `+1` adjustment for downward moves. This is pinned by a test, because it is the classic porting bug.
+- **线程约束。** RecyclerView 必须在主线程的消息循环中修改。`JniListSource` **不会**切换线程：Aria 不提供消息循环抽象，这也超出了适配器的职责。接收器在发出变更的线程执行。若生产方可能在后台发出变更，请用 lambda 包装 `sink()`，将任务投递给 `Handler`。发出变更时就已取得 `shared_ptr<T>`，因此延迟执行的接收器仍能访问当时的行。
+- **`notifyItemMoved` 接收原始的 `(from, to)` 对。** 与 `QAbstractItemModel::beginMoveRows` 不同，它在向下移动时不需要 `+1` 的调整。这一点由一个测试固定，因为它是一个经典的端口错误。
 
-`JniRecyclerNotifier` must outlive the `JniListSource` that holds its sink.
+`JniRecyclerNotifier` 必须在其所属的 `JniListSource` 的生命周期内存活。
 
-## Compose side-channel path
+## Compose：通过独立通道传递状态
 
-Compose state does not expose addressable Android `View` instances, so the typed view adapter is not the right bridge for composables. A side-channel can instead:
+组合状态不暴露可寻址的 Android `View` 实例，因此类型化的视图适配器不是组合项的合适桥梁。相反，可以使用旁路通道：
 
-1. keep reactive state in the C++ ViewModel;
-2. subscribe to the relevant properties;
-3. forward updates through JNI into typed Kotlin `StateFlow` holders;
-4. let Compose collect those flows and recompose.
+1. 在 C++ ViewModel 中保持响应式状态；
+2. 订阅相关属性；
+3. 通过 JNI 将更新前向传输到类型化的 Kotlin `StateFlow` 容器中；
+4. 让 Compose 收集这些流并重新组合。
 
-Scope this bridge to the Compose boundary. It is not a general replacement for `JniAdapter`, and application code should preserve native types rather than funneling unrelated properties through a single string map.
+将此桥接器的作用域限制在 Compose 边界内。它并非 `JniAdapter` 的通用替代方案，应用代码应保留原生类型，而非通过单一字符串映射传递无关属性。
 
-## Building the framework for Android
+## 构建 Android 框架
 
-Prerequisites:
+先决条件：
 
-- Android NDK 29+ (Clang 20)
-- CMake 3.22+ (bundled with Android SDK)
+- Android NDK 29 及以上（Clang 20）
+- CMake 3.22+（随 Android SDK 一起提供）
 
 ```bash
 python3 scripts/build.py --platform android --ndk <ndk-path>
 ```
 
-For a runnable Android application and the View-backed typed adapter lab, follow the build instructions in [AriaTools](https://github.com/dqsjqian/AriaTools).
+对于一个可运行的 Android 应用程序和基于 View 的类型适配器实验室，请遵循 [AriaTools](https://github.com/dqsjqian/AriaTools) 中的构建说明。

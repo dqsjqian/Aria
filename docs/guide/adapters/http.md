@@ -1,25 +1,12 @@
-# HTTP / REST / SSE Adapter
+# HTTP、REST 与 SSE 适配器
 
-The HTTP adapter exposes registered logical views to browsers using REST and
-Server-Sent Events. It implements the same `IViewAdapter` contract as native UI
-adapters, with [Mira](https://github.com/dqsjqian/Mira) as the
-transport (coroutine-native C++23 networking; hash-pinned automatically by
-the build). Build with `-DARIA_BUILD_HTTP=ON`; add
-`-DARIA_HTTP_ENABLE_TLS=OFF` for a plain HTTP development build. Link the
-application to `aria::http` and `aria::runtime` when using `SimpleDispatcher`.
+HTTP 适配器通过REST和Server-Sent Events将已注册的逻辑视图暴露给浏览器。它实现了与原生UI适配器相同的`IViewAdapter`契约，使用[Mira](https://github.com/dqsjqian/Mira)作为传输层（协程原生C++23网络；构建时自动哈希绑定）。使用`-DARIA_BUILD_HTTP=ON`进行构建；添加`-DARIA_HTTP_ENABLE_TLS=OFF`以生成纯HTTP开发构建。使用`SimpleDispatcher`时，将应用程序链接到`aria::http`和`aria::runtime`。
 
-An installed SDK built with bundled OpenSSL must use that SDK's OpenSSL
-targets. If the application has already imported another OpenSSL installation,
-the HTTP component is rejected during configuration; `OPTIONAL_COMPONENTS http`
-can still leave the core usable. To use the application's OpenSSL, rebuild Aria
-against those targets instead of mixing independently built TLS dependencies.
+使用捆绑 OpenSSL 构建的已安装 SDK 必须使用该 SDK 的 OpenSSL 目标。如果应用程序已经导入了另一个 OpenSSL 安装，HTTP 组件将在配置期间被拒绝；`OPTIONAL_COMPONENTS http` 仍可以使核心可用。要使用应用程序的 OpenSSL，应重新构建 Aria 以使用这些目标，而不是混合独立构建的 TLS 依赖项。
 
-## A compiled starting point
+## 可编译运行的最小示例
 
-This complete example is compiled and run as `http_guide_example` in CTest.
-It starts and stops immediately; in an application, keep the server alive and
-pump the dispatcher from the thread that owns the reactive graph, or supply
-the host's existing `IDispatcher`. Binding teardown also belongs on that thread.
+CTest 会编译并运行完整示例 `http_guide_example`。示例启动服务器后立即停止。实际应用应保持服务器运行，并在响应式依赖图所属线程上驱动调度器，或接入宿主已有的 `IDispatcher`。绑定也应在该线程上销毁。
 
 <!-- BEGIN COMPILED HTTP EXAMPLE -->
 ```cpp
@@ -49,38 +36,27 @@ int main() {
 ```
 <!-- END COMPILED HTTP EXAMPLE -->
 
-`start()` waits for listening readiness and returns false on failure or if
-already running. `actual_port()` reports the selected port and resets to zero
-on stop. `stop()` closes streams and interrupts the heartbeat wait. Call
-start/stop from the host lifecycle thread, outside HTTP callbacks.
+`start()` 等待监听就绪并在失败或已运行时返回 false。`actual_port()` 报告所选端口并在停止时重置为零。`stop()` 关闭流并中断心跳等待。从宿主生命周期线程调用 start/stop，且不在 HTTP 回调中调用。
 
-Supported view kinds: `text`, `bool`, `int`, `int64`, `uint64`, `float`,
-`double`, `click`. Use `bind_command(command, click_view)` for commands.
-Registering an existing ID replaces its view, drops old subscriptions and
-custom commands, and clears its shadow state. Existing references to that
-view become invalid; bind the replacement returned by `register_view`.
+支持的视图类型：`text`, `bool`, `int`, `int64`, `uint64`, `float`, `double`, `click`。使用 `bind_command(command, click_view)` 绑定命令。注册已有的 ID 会替换其视图，丢弃旧的订阅和自定义命令，并清除其阴影状态。原有对该视图的引用将失效；绑定通过 `register_view` 返回的替换视图。
 
-## Endpoints and protocol 2
+## 端点与协议 2
 
-All endpoints use `config.api_prefix`, default `/aria`.
+所有端点均使用 `config.api_prefix`，默认为 `/aria`。
 
-| Method and path | Purpose |
-|---|---|
-| `GET /aria/health` | Readiness and protocol version |
+| 方法和路径 | 用途 |
+| --- | --- |
+| `GET /aria/health` | 就绪状态和协议版本 |
 | `GET /aria/views` | `{ "views": [{"id":"…", "kind":"…"}] }` |
 | `GET /aria/state?view=X` | `{view, kind, value, visible, enabled}` |
 | `POST /aria/state` | `{view, field, value}` |
-| `POST /aria/click` | `{view}` for a click view |
-| `POST /aria/command` | `{view, command, args}` for a custom handler |
-| `GET /aria/stream` | SSE stream |
+| `POST /aria/click` | `{view}` 用于点击视图 |
+| `POST /aria/command` | `{view, command, args}` 用于自定义处理程序 |
+| `GET /aria/stream` | SSE流 |
 
-The server serves files at `/` only when `static_root` points to a directory.
-There is no built-in dashboard or automatic SDK mount.
+服务器仅在 `static_root` 指向目录时才在 `/` 提供文件服务。没有内置仪表盘或自动 SDK 挂载功能。
 
-SSE frames contain JSON on `data:` lines. Initial delivery is `hello`, then
-registered views' current values (except click views), visibility and enabled
-state. Unset values are null; visibility and enabled default to true. Initial
-snapshots precede subsequent state changes for that connection.
+SSE 消息包含在 `data:` 行上的 JSON。初始发送为 `hello`，随后发送已注册视图的当前值（除点击视图外）、可见性及启用状态。未设置的值为 null；可见性与启用状态默认为 true。初始快照在该连接后续状态变化之前发送。
 
 ```json
 {"type":"hello","platform":"http","protocol":2}
@@ -89,29 +65,13 @@ snapshots precede subsequent state changes for that connection.
 {"type":"enabled","view":"search_query","value":true}
 ```
 
-`int64` and `uint64` values outside JavaScript's safe integer range
-[-9007199254740991, 9007199254740991] travel as exact decimal strings with the
-same field tag. Safe values remain JSON numbers. The SDK returns unsafe values
-as `BigInt`. For display use `String(value)`; for JSON serialization explicitly
-convert BigInt to a decimal string. A protocol 1 client that assumes every
-numeric field is a Number must be upgraded together with the server.
+`int64` 和 `uint64` 超出 JavaScript 安全整数范围 [-9007199254740991, 9007199254740991] 时，保留字段标签，用精确的十进制字符串传输。范围内仍用 JSON 数字。SDK 将超出范围的值返回为 `BigInt`。显示时用 `String(value)`，序列化为 JSON 前要把 BigInt 显式转成十进制字符串。若协议 1 客户端假定所有数字字段都是 Number，就必须与服务器一起升级。
 
-The server accepts range-checked integer JSON tokens and, for 64-bit fields,
-decimal strings. The SDK accepts safe Number, bigint or decimal string for
-`setInt64` / `setUInt64`; it rejects already-rounded unsafe Numbers. Fractional
-integers, bool-as-number, negative unsigned values and out-of-range numbers
-receive 400. Bad JSON/schema or a field that mismatches its view also receive
-400; unknown views/commands receive 404. Errors carry `{ "error": "…" }`.
-Mutation endpoints require a single `Content-Type: application/json` header
-(media-type casing and parameters such as `charset=utf-8` are accepted).
-Missing, ambiguous or other media types receive 415 before any state changes
-or callbacks. This blocks cross-origin simple form/text POSTs when CORS is off;
-it does not replace application authentication.
+服务器接受范围检查的整数 JSON 标记，对于 64 位字段，接受十进制字符串。SDK 接受安全的 Number、bigint 或十进制字符串用于 `setInt64` / `setUInt64`；它拒绝已经四舍五入的不安全 Number。分数整数、布尔值作为数字、负的无符号值以及超出范围的数字会收到 400。不良的 JSON/模式或与视图不匹配的字段也会收到 400；未知视图/命令收到 404。错误携带 `{ "error": "…" }`。变异端点要求一个单一的 `Content-Type: application/json` 头（媒体类型大小写和参数如 `charset=utf-8` 被接受）。缺少、模糊或其他媒体类型在任何状态更改或回调之前收到 415。这会阻止在 CORS 关闭时的跨域简单表单/文本 POST 请求；它不会替代应用认证。
 
-## Browser SDK
+## 浏览器 SDK
 
-Copy `modules/adapters/http/web-sdk/aria_client.js` into your served static
-root and import it as an ES module. No npm dependencies are needed.
+复制 `modules/adapters/http/web-sdk/aria_client.js` 到你的静态根目录并作为 ES 模块导入。无需 npm 依赖。
 
 ```html
 <script type="module">
@@ -128,75 +88,39 @@ await client.setText('search_query', 'hello world');
 </script>
 ```
 
-Connection errors clear `isConnected()`; EventSource can reconnect automatically,
-and each new hello triggers `onOpen`. Closing rejects a pending connection.
-Fetch helpers reject non-success HTTP statuses. State subscriptions can also
-use an explicit channel: `client.subscribe(viewId, callback, "visibility")`
-or `client.getState(viewId, "enabled")`. View IDs are never split on dots.
-Each returned unsubscribe function owns one registration, is idempotent,
-and cancels callbacks that have not started.
+连接错误会使 `isConnected()` 返回 false；EventSource 可自动重连，每个新的 hello 会触发 `onOpen`。关闭时会拒绝待处理的连接。获取帮助函数会拒绝非成功的 HTTP 状态码。状态订阅也可以使用显式的通道：`client.subscribe(viewId, callback, "visibility")` 或 `client.getState(viewId, "enabled")`。视图 ID 永远不会在点号处分割。每个返回的取消订阅函数拥有一个注册项，是幂等的，并且会取消尚未开始的回调。
 
-## Threading and extensibility
+## 线程与扩展机制
 
-State and click subscriptions run on server worker threads. Their notification
-batches are serialized in the order that updates enter the registry; reentrant
-updates are queued after the current batch. Releasing a subscription cancels a
-callback that has not begun, and a throwing callback is reported without stopping siblings.
-Custom command handlers can execute concurrently on different workers.
-Use `BindingEngine` with a dispatcher and `SmartMarshal` or `AlwaysPost` to
-route bound Property and Command work onto the graph owner thread. A successful
-POST acknowledges validation and dispatch; queued model work may still be
-pending. Direct adapter subscriptions and custom handlers must explicitly
-marshal any graph access themselves.
+状态和点击订阅在服务器工作线程上运行。它们的通知批次按照更新进入注册表的顺序进行序列化；重入更新会在当前批次之后排队。释放订阅会取消尚未开始的回调，抛出的回调会报告但不会停止兄弟回调。自定义命令处理程序可以在不同的工作线程上并发执行。使用带有调度器的 `BindingEngine` 和 `SmartMarshal` 或 `AlwaysPost` 将绑定的 Property 和 Command 工作路由到图所属线程。成功的 POST 确认了验证和分发；排队的模型工作可能仍处于挂起状态。直接适配器订阅和自定义处理程序必须自行显式地进行图访问的marshal操作。
 
-The pending notification limit returns 503 before accepting another state or
-click update. A queued notification can be cancelled by removing its view or
-destroying the adapter before delivery. Call `start()` and `stop()` from the
-host lifecycle thread; calling either from the adapter's worker callbacks
-raises `std::logic_error`. Destruction from a callback closes the adapter and
-lets the retained worker state finish teardown.
+当接受另一个状态或点击更新前，待处理通知数达到限制将返回 503。一个排队的通知可以在交付前通过移除其视图或销毁适配器来取消。请从宿主生命周期线程调用 `start()` 和 `stop()`；从适配器工作线程的回调中调用它们将引发 `std::logic_error`。从回调中销毁适配器会关闭适配器并允许保留的工作线程状态完成销毁。
 
-Registry maps and shadow state are mutex protected; getters return copies.
-Setters enqueue SSE data without waiting for socket writes. The returned view
-references are not lifetime pins: serialize registration/replacement/removal
-with binding and native view use on the graph owner thread. Avoid removing a
-view while another thread dereferences it.
+注册表映射和影子状态由互斥锁保护；获取函数返回副本。设置函数将SSE数据入队，无需等待套接字写入。返回的视图引用不绑定生命周期：在图所属线程上绑定和使用原生视图时，需序列化注册/替换/移除操作。避免在另一线程解除引用视图时移除它。
 
-`register_command(view_id, name, handler)` receives a JSON argument string and
-returns a JSON response string. The view must exist when invoked.
+`register_command(view_id, name, handler)` 接收一个 JSON 参数字符串并返回一个 JSON 响应字符串。调用时视图必须已存在。
 
-The transport is [Mira](https://github.com/dqsjqian/Mira): one event
-loop thread serves every connection as a coroutine, so SSE streams do not
-occupy worker threads. Synchronous route logic and user callbacks run on the
-adapter's worker pool. A blocking custom command handler delays other
-requests on the pool but never stalls the network loop.
+传输层使用 [Mira](https://github.com/dqsjqian/Mira)：一个事件循环线程为每个连接提供协程服务，因此 SSE 流不会占用工作线程。同步路由逻辑和用户回调在适配器的工作线程池中运行。阻塞的自定义命令处理程序会延迟线程池中的其他请求，但不会阻塞网络循环。
 
-## Configuration
+## 配置
 
-| Field | Default | Meaning |
-|---|---|---|
-| `host` | `127.0.0.1` | Bind address |
-| `port` | `9090` | 0 selects an available port |
-| `api_prefix` | `/aria` | REST/SSE path prefix |
-| `static_root` | empty | Optional static-file directory; use a trusted directory not writable by clients |
-| `StaticFileOptions::max_bytes` (optional second constructor argument) | 16 MiB | Per-file buffering limit; larger assets return 500 (a server-side limit, not a request error) |
-| `worker_threads` | `0` | Fixed pool; 0 detects CPU count, minimum 2; explicit counts must be ≥2 |
-| `max_sse_clients` | `64` | Maximum concurrent streams, independent of workers; 0 selects the default of 64 |
-| `max_pending_sse_bytes` | `4194304` | Positive per-client queued-byte limit; an overflowing stream closes and can reconnect for a fresh snapshot |
-| `max_pending_notifications` | `1024` | Positive limit on queued state/click notification batches; excess updates receive 503 |
-| `heartbeat_sec` | `25` | Positive interval in seconds |
-| `enable_cors` | `false` | Adds permissive CORS headers when enabled |
-| `tls_cert_file`, `tls_key_file` | empty | PEM pair for a TLS-enabled build |
-| `tls_ca_file` | empty | Optional client-certificate verification CA |
-| `tls_min_version` | `1.2` | `1.2` or `1.3` |
+| 字段 | 默认值 | 含义 |
+| --- | --- | --- |
+| `host` | `127.0.0.1` | 绑定地址 |
+| `port` | `9090` | 0 选择一个可用端口 |
+| `api_prefix` | `/aria` | REST/SSE 路径前缀 |
+| `static_root` | 空 | 可选的静态文件目录；使用一个客户端无法写入的受信任目录 |
+| `StaticFileOptions::max_bytes`（可选的第二个构造函数参数） | 16 MiB | 按文件缓冲限制；较大资源返回 500（服务器端限制，不是请求错误） |
+| `worker_threads` | `0` | 固定池；0 检测 CPU 数量，最小 2；显式计数必须 ≥2 |
+| `max_sse_clients` | `64` | 最大并发流数，与工作线程无关；0 表示使用默认值 64 |
+| `max_pending_sse_bytes` | `4194304` | 正向每个客户端设置的队列字节数限制；当流数据溢出时，流将关闭并可重新连接以获取新的快照。 |
+| `max_pending_notifications` | `1024` | 正向限制已排队的状态/点击通知批次；超出部分的更新将返回 503 |
+| `heartbeat_sec` | `25` | 正区间，单位为秒 |
+| `enable_cors` | `false` | 当启用时添加宽松的 CORS 头部 |
+| `tls_cert_file`, `tls_key_file` | 空 | TLS 启用构建的 PEM 对 |
+| `tls_ca_file` | 空 | 可选的客户端证书验证CA |
+| `tls_min_version` | `1.2` | `1.2` 或 `1.3` |
 
-Excess SSE connections receive 503 to bound concurrent streaming resources.
-An initial snapshot exceeding the per-client queue limit also receives 503.
-This is a connection limit, not event rate limiting. Long-running custom REST
-handlers can still consume the worker pool. The default address is local;
-external deployments must provide their own authentication/network boundary.
+过多的SSE连接会收到503错误，因为已达到绑定的并发流资源限制。初始快照超过每个客户端队列限制时也会收到503错误。这是连接数限制，而非事件速率限制。长时间运行的自定义REST处理程序仍可能消耗工作线程池。默认地址为本地；外部部署必须自行提供认证/网络边界。
 
-The original RFC 0001 described protocol 1. For current behavior use this
-compiled example, the [binding guide](../binding.md) and the [protocol header](../../../modules/adapters/http/include/aria/adapters/http/wire_protocol.hpp).
-The native host owns resources; browsers exchange state and actions over REST
-and SSE. This is not an outbound client or an in-browser C++ runtime.
+原始 RFC 0001 描述了协议 1。当前行为请使用此编译示例、[绑定指南](../binding.md) 和 [协议头文件](../../../modules/adapters/http/include/aria/adapters/http/wire_protocol.hpp)。原生宿主拥有资源；浏览器通过 REST 和 SSE 交换状态和动作。这不是一个出站客户端或浏览器内的 C++ 运行时。

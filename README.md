@@ -1,12 +1,10 @@
-# Aria
+<h1 align="center"><img src="docs/marketing/images/aria-banner.svg" width="100%" alt="Aria · 同一套 C++23 内核，连接命令行、桌面、移动端与 Web"></h1>
 
-**让每个人都有能力创造属于自己的软件。**
+<p align="center"><strong>让每个人都有能力创造属于自己的软件。</strong><br>我们的目标：打造全球最强的工业级 C++23 跨平台应用开发体系。</p>
 
-我们的目标：打造全球最强的工业级 C++23 跨平台应用开发体系。
+[English](README.en.md)　·　[快速开始](docs/getting-started.md)　·　[运行示例](#从哪里开始)　·　[API](https://dqsjqian.github.io/Aria/)　·　[CI](https://github.com/dqsjqian/Aria/actions/workflows/ci.yml)　·　[MIT](LICENSE)
 
-**3.5 系列进入维护期**：优先保证兼容性、可靠性和安全更新。
-
-[English](README.en.md) · [快速开始](docs/getting-started.md) · [API](https://dqsjqian.github.io/Aria/) · [CI](https://github.com/dqsjqian/Aria/actions/workflows/ci.yml) · [MIT](LICENSE)
+**[3.5 系列进入维护期](docs/ROADMAP.md)**：优先保证兼容性、可靠性和安全更新。
 
 ## 业务是内核，交互是入口
 

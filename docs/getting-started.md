@@ -1,17 +1,12 @@
-# Getting started
+# 快速开始
 
-**Build something of your own.** If you are starting with an idea, try the
-[AriaTutorial](https://github.com/dqsjqian/AriaTutorial) desktop example
-`ch15_qt6`. Ask a coding assistant to make the number of people editable,
-then check that the split bill changes on screen and zero disables settlement.
-Keep a copy of the working project before asking for another change.
+**先做一个能用的小应用。** 打开 [AriaTutorial](https://github.com/dqsjqian/AriaTutorial) 中的桌面示例 `ch15_qt6`，请编程助手把人数改成可编辑字段。试着修改人数，检查人均金额是否随之更新；再输入零，确认结算按钮被禁用。继续改需求前，先留一份能运行的副本。
 
-Already writing C++? The instructions below build the framework and then
-[use it in a separate application](#use-aria-in-an-application).
+已经使用 C++ 了？下面的说明将构建框架，然后 [在单独的应用程序中使用它](#use-aria-in-an-application)。
 
-## Build
+## 构建
 
-Aria requires C++23. The portable build entry requires Python 3.14+:
+Aria 要求使用 C++23。跨平台构建入口需要 Python 3.14+：
 
 ```bash
 python -m pip install -r requirements-build.txt
@@ -19,7 +14,7 @@ python -m forgedeps init /path/to/shared-dependencies
 python scripts/build.py --build-dir build/flavors/release --config Release --test
 ```
 
-To select C++23 explicitly, add `-DCMAKE_CXX_STANDARD=23` when configuring:
+要显式选择 C++23，请在配置时添加 `-DCMAKE_CXX_STANDARD=23`。
 
 ```bash
 cmake -B build/flavors/cxx23 -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=23
@@ -27,24 +22,19 @@ cmake --build build/flavors/cxx23 -j
 ctest --test-dir build/flavors/cxx23 --no-tests=error --output-on-failure
 ```
 
-CMake delegates the checked-in lock and shared dependency environment to
-ForgeDeps; ForgeRecipes supplies the third-party build recipes. The portable
-build entry holds the selected dependency generations under a reader lease. Dependencies default to the latest stable release on first resolution,
-then retain that selection until explicitly updated. See
-[dependency versions](dependencies.md) for explicit versions, lock updates,
-offline builds and `ARIA_PIN_<NAME>_SOURCE_DIR` archive overrides.
+CMake 通过 ForgeDeps 读取仓库中的依赖锁并管理共享依赖环境；ForgeRecipes 提供第三方构建配方。跨平台构建脚本通过读租约保护选定的依赖版本。依赖默认在首次解析时使用最新的稳定版本，之后保留该选择直至显式更新。有关显式版本、锁更新、离线构建和 `ARIA_PIN_<NAME>_SOURCE_DIR` 归档覆盖，请参见 [依赖版本](dependencies.md)。
 
-## Use Aria in an application
+<a id="use-aria-in-an-application"></a>
 
-Install the build into a prefix of your choice, for example from the Aria
-repository root:
+## 在应用中使用 Aria
+
+将构建安装到您选择的前缀目录下，例如从 Aria 仓库根目录：
 
 ```bash
 cmake --install build/flavors/release --prefix "$PWD/aria-install"
 ```
 
-In a separate application directory, save the next example as `main.cpp` and
-create this `CMakeLists.txt`:
+在单独的应用程序目录中，将以下示例保存为 `main.cpp`，并创建此 `CMakeLists.txt`：
 
 ```cmake
 cmake_minimum_required(VERSION 3.21)
@@ -54,41 +44,29 @@ add_executable(greeting main.cpp)
 target_link_libraries(greeting PRIVATE aria::core)
 ```
 
-Configure the application with the absolute path to that installation:
+使用该安装的绝对路径配置应用程序：
 
 ```bash
 cmake -S . -B build -DCMAKE_PREFIX_PATH=/absolute/path/to/Aria/aria-install
 cmake --build build
 ```
 
-The imported target supplies the C++23 minimum automatically. The `aria/aria.hpp` umbrella contains the core API; async and platform
-adapters have their own headers and CMake targets.
+导入的目标会自动提供 C++23 的最低要求。`aria/aria.hpp` 头文件包含核心 API；异步和平台适配器各自拥有自己的头文件和 CMake 目标。
 
-Request the components you use: `COMPONENTS core` does not require the Qt or
-HTTP dependencies even when those adapters are present in the installed SDK.
-Add `qt6` or `http` to the component list before linking those adapter targets.
+请求使用的组件：`COMPONENTS core` 即使安装的 SDK 中存在 Qt 或 HTTP 适配器，也不需要 Qt 或 HTTP 依赖。在链接这些适配器目标之前，请将 `qt6` 或 `http` 添加到组件列表中。
 
-With Aria 3.5 or later, these two lines after `find_package` identify the SDK:
+使用 Aria 3.5 或更高版本，`find_package` 之后这两行标识了 SDK：
 
 ```cmake
 message(STATUS "Aria ${aria_VERSION} from ${aria_DIR}")
 message(STATUS "Installed components: ${aria_INSTALLED_COMPONENTS}")
 ```
 
-The inventory lists packaged components without loading them. A component
-can be installed but unusable when its own dependencies are missing. Request
-it with `OPTIONAL_COMPONENTS` and test `aria_qt6_FOUND` or `aria_http_FOUND`.
-If the version or path is unexpected, configure a new build directory with
-`-Daria_DIR=<prefix>/lib/cmake/aria` and use examples from the matching tag.
-If a component is absent, rebuild and install the SDK with its build option;
-adding an include directory does not install the missing library.
+库存清单列出的是未加载的封装组件。一个组件可以被安装但因自身依赖缺失而无法使用。请使用 `OPTIONAL_COMPONENTS` 请求它，并测试 `aria_qt6_FOUND` 或 `aria_http_FOUND`。如果版本或路径不符合预期，请使用 `-Daria_DIR=<prefix>/lib/cmake/aria` 配置一个新的构建目录，并使用匹配的标签示例。如果某个组件缺失，请重新构建并安装 SDK 并启用其构建选项；添加包含目录不会安装缺失的库。
 
-An SDK built with sanitizers also propagates its runtime link options through
-these targets. Use a compatible compiler and sanitizer runtime when consuming
-that SDK. This does not instrument application source: enable the matching
-sanitizers in the application's build to check that code as well.
+使用带有 sanitizers 的 SDK 时，其运行时链接选项也会通过这些目标进行传播。在使用该 SDK 时，请使用兼容的编译器和 sanitizer 运行时。此功能不会对应用程序源代码进行插桩：请在应用程序的构建中启用相应的 sanitizers，以检查该代码。
 
-## Hello, Property
+## 第一个响应式属性
 
 ```cpp
 #include "aria/aria.hpp"
@@ -110,14 +88,11 @@ int main() {
 }
 ```
 
-`bind()` invokes the callback once with the current value and again on every
-change. The returned `Subscription` is RAII — let it drop out of scope to
-disconnect.
+`bind()` 会在当前值和每次变化时调用一次回调。返回的 `Subscription` 是 RAII 风格的 —— 让它超出作用域即可断开连接。
 
-The next four snippets each replace the body of `main()` in this program;
-keep its includes and `using namespace aria;` declaration.
+接下来的四个代码片段各自替换此程序中 `main()` 的函数体；保持其包含头文件和 `using namespace aria;` 声明。
 
-## Computed (derived) properties
+## 派生属性 Computed
 
 ```cpp
 Property<int> a{3}, b{4};
@@ -131,7 +106,7 @@ a = 10;
 std::cout << sum.get() << "\n";  // 14
 ```
 
-## Commands with CanExecute
+## 命令与执行条件
 
 ```cpp
 Property<bool> logged_in{false};
@@ -146,8 +121,7 @@ logged_in = true;
 logout.execute();   // runs
 ```
 
-A button can be bound to the command via `BindingEngine::bind_command()` —
-the button's `enabled` state automatically tracks `can_execute`.
+一个按钮可以通过 `BindingEngine::bind_command()` 绑定到命令——按钮的 `enabled` 状态会自动跟踪 `can_execute`。
 
 ## ObservableList
 
@@ -171,10 +145,9 @@ t->done = true;                  // → ItemChanged
 list.remove_at(0);               // → Remove
 ```
 
-The `ItemChanged` notification is automatic if `T` provides an `on_changed`
-member that returns a `Subscription`.
+如果 `T` 提供一个返回 `Subscription` 的 `on_changed` 成员函数，则 `ItemChanged` 通知是自动的。
 
-## Validation
+## 数据校验
 
 ```cpp
 Property<std::string> email{""};
@@ -190,11 +163,9 @@ if (!state.valid) {
 }
 ```
 
-## Async work with coroutines
+## 用协程执行异步任务
 
-For this complete console program, change the CMake component to `async` and
-link `aria::async`. A future carries the result back to the console thread,
-while `CoroutineScope` owns the running task.
+对于这个完整的控制台程序，请将 CMake 组件更改为 `async` 并链接 `aria::async`。一个 future 将结果带回控制台线程，而 `CoroutineScope` 拥有正在运行的任务。
 
 ```cpp
 #include "aria/async/task.hpp"
@@ -243,26 +214,15 @@ int main() {
 }
 ```
 
-The promise and input vector are owned by coroutine parameters; the worker
-reference remains valid until the tasks finish. `blocking_get()` only supports
-tasks that finish during a single synchronous resume, so it cannot wait for
-this thread-pool operation.
+Promise 和输入向量由协程参数拥有；工作线程引用在任务完成前保持有效。`blocking_get()` 仅支持在单次同步 resume 中完成的任务，因此无法等待此线程池操作。
 
-In a GUI application, keep the UI event loop running and dispatch view-model
-writes back to its owner thread. Do not block that thread waiting for work
-that needs the same event loop. See the [async guide](guide/async.md) and
-[Qt guide](guide/adapters/qt6.md) for executor and dispatcher integration.
+在GUI应用中，保持UI事件循环运行，并将视图模型的写操作调度回其所属线程。不要阻塞该线程等待需要相同事件循环的工作。参见[async指南](guide/async.md)和[Qt指南](guide/adapters/qt6.md)了解执行器和调度器的集成方法。
 
-## Wiring a real Feature
+## 把功能模块接入原生界面
 
-Enable the Qt adapter when building Aria (`-DARIA_BUILD_QT6=ON`), then rebuild
-and reinstall it. CMake must be able to find your Qt 6 Core and Widgets
-installation. For the application, use
-`find_package(aria 2.0 CONFIG REQUIRED COMPONENTS qt6)` and link `aria::qt6`
-in the CMake file above.
+启用构建 Aria 时的 Qt 适配器（`-DARIA_BUILD_QT6=ON`），然后重新构建并重新安装它。CMake 必须能够找到您的 Qt 6 Core 和 Widgets 安装。对于应用程序，请在 CMake 文件中使用 `find_package(aria 2.0 CONFIG REQUIRED COMPONENTS qt6)` 并链接 `aria::qt6`。
 
-This complete Qt Widgets program binds a text field, a derived label, and a
-reset button:
+这个完整的 Qt Widgets 程序将一个文本字段、一个派生标签和一个重置按钮进行绑定：
 
 ```cpp
 #include "aria/aria.hpp"
@@ -311,19 +271,13 @@ int main(int argc, char** argv) {
 }
 ```
 
-`BindingEngine` binds an `IView&`. `QtAdapter::view_for()` supplies and owns
-the wrapper for each native widget; the returned reference remains valid
-until that widget or the adapter is destroyed. Qt owns the child widgets,
-and the declaration order above destroys the engine before the adapter,
-widgets, and view-model.
+`BindingEngine` 绑定一个 `IView&`。`QtAdapter::view_for()` 提供并拥有每个原生控件的包装器；返回的引用在该控件或适配器被销毁前保持有效。Qt 拥有子控件，上述声明顺序在销毁引擎前销毁适配器、控件和视图模型。
 
-This example performs all updates on the Qt UI thread. Other implemented
-adapters can reuse the view-model with their own native view wiring.
-SwiftUI integration remains conditional work in the [roadmap](ROADMAP.md).
+此示例在 Qt UI 线程上执行所有更新。其他实现的适配器可以重用视图模型，并使用其自身的原生视图绑定。SwiftUI 集成仍为路线图中的条件工作，在 [维护策略](ROADMAP.md) 中。
 
-## Next steps
+## 下一步
 
-- Read [`docs/architecture.md`](architecture.md) for the layering rationale.
-- Read the [Qt guide](guide/adapters/qt6.md) for more widget bindings and UI dispatch.
-- Browse `tests/acceptance/` for executable framework contracts and the focused snippets in these guides for individual concepts.
-- With `ARIA_BUILD_BENCHMARK=ON`, run a benchmark such as `./build/flavors/release/bin/aria_bench_command` (multi-config generators add a configuration directory such as `bin/Release/`).
+- 请参阅 [`docs/architecture.md`](architecture.md) 了解分层设计的原理。
+- 请参阅 [Qt 指南](guide/adapters/qt6.md) 以获取更多 widget 绑定和 UI 分发信息。
+- 浏览 `tests/acceptance/` 获取可执行框架契约，以及这些指南中聚焦的片段以了解单个概念。
+- 当启用 `ARIA_BUILD_BENCHMARK=ON` 时，运行一个基准测试，例如 `./build/flavors/release/bin/aria_bench_command`（多配置生成器会添加一个配置目录，如 `bin/Release/`）。

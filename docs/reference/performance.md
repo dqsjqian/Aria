@@ -1,279 +1,168 @@
-# Performance and complexity
+# 性能与复杂度
 
-Aria separates framework bookkeeping from the cost of application values,
-callbacks and executors. `Property<std::string>` equality and copying are not
-constant-time operations, and a `SortedList` backed by vectors cannot insert in
-O(log N) merely because it uses binary search.
+Aria 将框架的簿记工作与应用程序值、回调和执行器的成本分离。`Property<std::string>` 的相等性检查和复制操作不是恒定时间操作，且一个由向量支持的 `SortedList` 无法仅仅因为使用了二分查找就实现 O(log N) 的插入时间。
 
-The bounds below describe the current implementation. They exclude lock
-contention, allocator latency and application callback cost unless stated.
-Use the release benchmarks to measure a workload on its actual target.
+以下限制描述了当前实现的情况。它们不包括锁竞争、分配器延迟和应用程序回调成本，除非另有说明。请使用释放基准来衡量工作负载在其实际目标上的表现。
 
-## Principles
+## 基本原则
 
-| ID | Contract |
-|---|---|
-| PERF-1 | State value, callback, allocation and propagation costs separately. |
-| PERF-2 | A derived list handles successful non-Reset source events with incremental events. Reset input, explicit whole-policy replacement and recovery after a failed user projection callback may rebuild the view. Incremental delivery does not imply constant-time computation. |
-| PERF-3 | Disabled tracing takes an atomic presence check; construct expensive diagnostic payloads only after checking `has_trace_sink()`. |
-| PERF-4 | Equal property writes stop after value comparison and do not propagate. |
-| PERF-5 | Benchmark thresholds sample specific operations; they do not establish bounds for every API or every host. Investigate failures before changing a threshold. |
+| ID | 契约 |
+| --- | --- |
+| PERF-1 | 请分别说明状态值、回调、分配和传播的开销。 |
+| PERF-2 | 派生列表通过递增事件处理成功且未重置的源事件。重置输入、显式的整体策略替换以及在用户投影回调失败后的恢复可能重建视图。递增交付并不意味着常数时间计算。 |
+| PERF-3 | 禁用跟踪时进行原子存在性检查；仅在检查 `has_trace_sink()` 后构造昂贵的诊断负载。 |
+| PERF-4 | 相等属性写入在值比较后停止，并且不会传播。 |
+| PERF-5 | 基准测试阈值样本特定操作；它们不为每个 API 或每个宿主建立界限。在更改阈值之前，请调查失败原因。 |
 
-The nightly percentile gates measure distributions of **batch-average time per
-operation**, not individual-operation tail latency. For example, the historical AsyncCommand `P` workload uses 64 batches of 50
-executions, so P99 is the largest batch average. The separate fixed-window
-`R` workload uses 1,024 batches to better resolve the upper tail. Run it on an otherwise idle host: competing builds
-affect scheduling measurements. `scripts/bench.py check --runs N` reports the worst
-P99 across N runs and retains every run; retries cannot erase a violation.
+夜间百分位门控测量的是**每操作批次平均时间**的分布，而非单个操作的尾延迟。例如，历史 AsyncCommand `P` 工作负载使用 64 个批次，每个批次包含 50 次执行，因此 P99 是最大的批次平均值。单独的固定窗口 `R` 工作负载使用 1,024 个批次以更好地解析上尾延迟。在其他空闲的宿主上运行：竞争性构建会影响调度测量。`scripts/bench.py check --runs N` 报告 N 次运行中的最差 P99 并保留每次运行；重试无法消除违规。
 
-## Reactive graph
+## 响应式依赖图
 
-Let D be the number of dependencies recorded by one evaluation, P the pending
-nodes in one flush round, and E the edges actually traversed. User compute,
-comparison, copy and destruction costs are additional.
+设 D 为一次评估记录的依赖数量，P 为一次刷新轮次中的待处理节点数，E 为实际遍历的边数。用户计算、比较、复制和销毁成本为额外开销。
 
-| Operation | Framework cost |
-|---|---|
-| `Property<T>::get()` / `peek()` | Value copy; tracked `get()` also scans the current small dependency set |
-| `get_ref()` / `peek_ref()` | No value copy; tracked reads still register a dependency |
-| `Property<T>::set(v)`, equal | One value comparison |
-| `Property<T>::set(v)`, changed | Value construction/swap, invalidation and any resulting flush |
-| `Property<T>::on_changed(fn)` / `bind(fn)` | Constant-size node/edge registration; `bind` also invokes the initial callback |
-| `Computed<T>` construction | One eager evaluation and dependency registration; no default construction of T |
-| `Computed<T>::get()` | Cached value copy when clean; otherwise upstream pulls and evaluation |
-| `Computed<T>` / `Effect` evaluation | O(D²) worst-case small-vector dependency deduplication, O(D) edge reconciliation, plus user work |
-| `Graph::flush()` | O(P log P) ordering per round, edge traversal and required evaluations; reentrant writes may add rounds |
-| `Subscription::release()` | Release the owned registration; reactive edge removal is O(D), and callback capture destruction is additional |
+| 操作 | 框架开销 |
+| --- | --- |
+| `Property<T>::get()` / `peek()` | 值复制；跟踪 `get()` 也会扫描当前的小依赖集 |
+| `get_ref()` / `peek_ref()` | 无值复制；跟踪读取仍注册依赖关系 |
+| `Property<T>::set(v)`，等于 | 一个值比较 |
+| `Property<T>::set(v)`，已更改 | 值的构造/交换、失效以及由此导致的刷新 |
+| `Property<T>::on_changed(fn)` / `bind(fn)` | 常量大小的节点/边注册；`bind` 也会调用初始回调 |
+| `Computed<T>` 的构造 | 一种急切求值和依赖注册；T 没有默认构造函数 |
+| `Computed<T>::get()` | 缓存值在清理时复制；否则上游拉取并评估 |
+| `Computed<T>` / `Effect` 的求值过程 | O(D²) 最坏情况小向量依赖去重，O(D) 边缘协调，加上用户工作 |
+| `Graph::flush()` | 每轮O(P log P)的排序、边遍历和必要计算；重入写入可能导致额外轮次 |
+| `Subscription::release()` | 释放所拥有的注册；反应边移除是 O(D)，回调捕获销毁是额外的开销。 |
 
-The graph reuses pending, traversal, dependency-read and edge storage after it
-has reached the workload's high-water mark. Growth, new subscriptions, copied
-values and user callbacks can still allocate. This is not a blanket promise
-that every property write or every framework API is allocation-free.
+图在达到工作负载的高水位线后，会重用挂起的、遍历的、依赖读取和边存储。增长、新订阅、复制的值和用户回调仍可能分配内存。这并不是一个保证每个属性写入或每个框架 API 都无分配的承诺。
 
-Property and graph access belong to the graph owner thread. Cross-thread
-updates add the cost of the selected dispatcher and its queue.
+属性和图的访问属于图所属线程。跨线程更新会增加所选调度器及其队列的开销。
 
-## Collections
+## 集合
 
-N denotes source rows, V visible rows, K the range length and S subscribers.
-Hash-map bounds are expected bounds; user hash/equality costs are additional.
-List events retain shared item handles and Reset snapshots. Keeping events
-alive therefore retains their payloads; it does not deep-copy item values.
+N 表示源行数，V 表示可见行数，K 是范围长度，S 是订阅者数量。哈希表的边界是预期边界；用户哈希/等值操作成本是额外的。列表事件保留共享的项句柄和重置快照。因此保持事件存活会保留其负载；它不会深拷贝项值。
 
-| Operation | Cost before observer work |
-|---|---|
-| `ObservableList::push_back` / `pop_back` | Amortized O(1) storage bookkeeping; item subscription setup/teardown when needed |
-| `insert_at(i)` / `remove_at(i)` | O(N − i) vector shifts |
-| `insert_range(i, ...)` / `remove_range(i, K)` | O(N − i + K), followed by K incremental events |
-| `remove_all(predicate)` | O(N) predicate/compaction work and one event per removed row |
-| `replace_at(i)` | Expected O(1) bookkeeping and item subscription replacement |
-| `move(from, to)` | O(abs(from − to)) rotation |
-| `clear()` | O(N) ownership teardown and one Reset event |
-| `at(i)` / `size()` / `snapshot()` | O(1) / O(1) / O(N) shared-handle copy |
-| Child `ItemChanged` | O(N) scan to find every occurrence of the changed object; one event per occurrence |
-| `reconcile(next, key)` | Expected O(N + K) for unchanged order and tail appends; O(N²) worst-case vector reordering; ambiguous duplicate keys use an explicit rebuild |
-| Event delivery | O(S) callback visits per event, plus user work; queued reentrant/concurrent batches retain their payloads |
+| 操作 | 不含观察者回调的开销 |
+| --- | --- |
+| `ObservableList::push_back` / `pop_back` | 摊销 O(1) 存储记录；按需进行项订阅设置/销毁 |
+| `insert_at(i)` / `remove_at(i)` | O(N − i) 个 vector 移位操作 |
+| `insert_range(i, ...)` / `remove_range(i, K)` | O(N − i + K)，随后是 K 次增量事件 |
+| `remove_all(predicate)` | O(N) 的谓词/压缩工作和每删除一行一个事件 |
+| `replace_at(i)` | 预期 O(1) 的簿记和项目订阅替换 |
+| `move(from, to)` | O(abs(from − to)) 次旋转 |
+| `clear()` | O(N) ownership teardown 和一个 Reset 事件 |
+| `at(i)` / `size()` / `snapshot()` | O(1) / O(1) / O(N) 共享句柄复制 |
+| 孩子`ItemChanged` | O(N) 扫描以找到所有变更对象的实例；每个实例对应一个事件 |
+| `reconcile(next, key)` | 预期对于未改变顺序和尾部追加的操作为 O(N + K)；最坏情况下向量重排序为 O(N²)；对于歧义的重复键，使用显式重建。 |
+| 事件传递 | O(S) callback 访问每个事件，加上用户工作；排队的可重入/并发批次保留其负载 |
 
-Derived lists maintain local row mirrors so an intermediate event can be
-replayed even when the upstream has already committed a later state.
+衍生列表维护本地行镜像，以便即使上游已提交后续状态，仍可重放中间事件。
 
-| View / operation | Cost and behavior |
-|---|---|
-| `FilteredList`, tail insertion | Amortized O(1) plus one predicate call; existing mappings remain untouched |
-| `FilteredList`, other structural source change | O(N + V) worst-case mapping/row maintenance plus predicate evaluation; membership-preserving ItemChanged has constant bookkeeping |
-| `FilteredList::set_predicate` | O(N) predicate evaluation and mapping rebuild, then an incremental membership diff |
-| `SortedList`, ordinary change | O(N) order validation, index maintenance and vector shifts, plus O(log N) insertion comparisons |
-| `SortedList`, several already-mutated keys | O(N log N + N × M) repair for M emitted moves; repeated handles and batched distinct objects are both supported |
-| `SortedList::set_comparator` / Reset | O(N log N) sorting and a Reset snapshot |
-| `MappedList`, tail insertion | Amortized O(1) plus mapper cost; middle insert/remove shifts O(N) entries |
-| `DistinctList` / `GroupedList` | Hash-based key/group lookup; tail insertion has an expected constant bookkeeping path, while source-order mapping and representative changes may scan/shift O(N) entries |
-| `PagedList`, tail insertion beyond an unchanged full page | Amortized O(1) source-mirror append; no page copies or diff |
-| `PagedList`, other source structural change | Source-mirror vector update plus page-window diff; O(N + W²) worst case for window size W |
-| `PagedList`, page change | O(W²) worst-case identity matching and vector moves; output is bounded by the old and new window sizes |
+| 视图与操作 | 开销与行为 |
+| --- | --- |
+| `FilteredList`，尾部插入 | 摊销 O(1) 加一次谓词调用；现有映射保持不变 |
+| `FilteredList`，其他结构性源变更 | O(N + V) 最坏情况下的映射/行维护加上谓词评估；保持成员关系的 ItemChanged 具有常数级别的簿记开销 |
+| `FilteredList::set_predicate` | O(N)谓词评估和映射重建，然后是增量成员差异 |
+| `SortedList`，普通修改 | O(N) 复杂度的验证、索引维护和向量移动，加上 O(log N) 复杂度的插入比较 |
+| `SortedList`，几个已经被修改的键 | O(N log N + N × M) 修复，适用于 M 次发出的移动；支持重复句柄和批量不同对象 |
+| `SortedList::set_comparator` / 重置 | O(N log N) 排序和一个 Reset 快照 |
+| `MappedList`，尾部插入 | 摊销 O(1) 加上映射器成本；中间插入/删除操作会使 O(N) 个元素移动 |
+| `DistinctList` / `GroupedList` | 基于哈希的关键/组查找；尾插入具有预期的常数开销路径，而源顺序映射和代表变更可能扫描/移动 O(N) 项。 |
+| `PagedList`，在未更改的满页之后进行尾部插入 | 摊销 O(1) 源-镜像追加；无页面复制或差异 |
+| `PagedList`，其他源结构变更 | 源镜像向量更新加页面窗口差异；窗口大小为 W 时最坏情况复杂度为 O(N + W²) |
+| `PagedList`，页码变更 | O(W²) 最坏情况下的身份匹配和向量移动；输出受旧窗口和新窗口大小的限制 |
 
-The order check in `SortedList` is deliberate: multiple items can already have
-new comparison keys before their individual ItemChanged events arrive. Binary
-search on that temporarily unordered sequence would be incorrect. A comparator
-must be a stable strict weak ordering during each operation. Mutating an item
-concurrently with comparison is outside the collection's synchronization
-contract.
+在 `SortedList` 中的顺序检查是有意为之的：在各个 ItemChanged 事件到达之前，多个项目可能已经拥有新的比较键。对该临时无序序列进行二分查找将是不正确的。在每次操作期间，比较器必须是一个稳定的严格弱序。在比较过程中并发修改项目超出了集合的同步契约。
 
-Sorted updates keep an O(N) reusable working layout and commit only successful
-comparison results. This preserves the old projection if a comparator throws;
-the layouts are synchronized incrementally after ordinary events. This adds
-memory and bookkeeping without changing the existing O(N) ordinary-update
-bound. Callback failure recovery may rebuild and emit Reset
-as specified by D-29 in the [list diff contract](list-diff-contract.md).
+有序更新保持 O(N) 的可重用工作布局，并仅提交成功的比较结果。这在比较器抛出异常时保留旧投影；在普通事件后，布局会逐步同步。这增加了内存和记录开销，但不改变现有的 O(N) 普通更新界限。回调失败恢复可能会重建并发出 Reset，如 D-29 中的 [列表差异契约](list-diff-contract.md) 所指定。
 
-## Async, binding and diagnostics
+## 异步、绑定与诊断
 
-| Operation | Relevant costs |
-|---|---|
-| `AsyncCommand::execute` | Argument/callable ownership, executor scheduling and user coroutine work; CancelPrevious also visits in-flight invocations |
-| Command cancellation/destruction | O(I) cancellation-source visits for I registered invocations; cancellation callbacks can run synchronously |
-| `when_all` / `when_any` | O(K) child setup for K tasks, plus child work and completion dispatch |
-| `with_timeout` | One task wrapper and timer registration; timer/executor behavior is backend-dependent |
-| `AsyncResource` reuse/deduplication | Key comparison and current-state checks; cold fetch adds scheduling and user fetcher work |
-| Binding registration | Subscription and lifetime-state allocation plus initial conversion/rendering |
-| Binding update | Value/converter work, then direct delivery or dispatcher queueing; mutable converter state is retained across updates |
-| `has_trace_sink()` | O(1) atomic load |
-| Gated trace publication, no sink | Atomic presence check; no diagnostic payload construction when gated at the call site |
-| Trace publication with a sink | Shared callback snapshot under a mutex, then callback invocation outside the mutex |
-| Sink replacement | Registry exchange and old capture destruction outside the lock |
+| 操作 | 相关开销 |
+| --- | --- |
+| `AsyncCommand::execute` | 参数/可调用对象的所有权、执行器调度和用户协程工作；CancelPrevious 也访问正在进行的调用 |
+| 命令取消/销毁 | O(I) 取消源访问次数对应 I 个已注册的调用；取消回调可以同步执行 |
+| `when_all` / `when_any` | O(K) 子节点设置对于 K 任务，加上子节点工作和完成分发 |
+| `with_timeout` | 一个任务包装器和定时器注册；定时器/执行器的行为取决于后端实现 |
+| `AsyncResource` 的重用/去重 | 键值比较和当前状态检查；冷获取增加了调度和用户获取器的工作 |
+| 绑定注册 | 订阅与生命周期状态分配及初始转换/渲染 |
+| 绑定更新 | 值/转换器处理完成后，直接投递或通过调度队列进行；可变转换器状态在更新之间保留。 |
+| `has_trace_sink()` | O(1) 原子加载 |
+| 门控跟踪发布，无接收器 | 原子存在性检查；在调用点被门控时，不构造诊断负载。 |
+| 通过接收器发布跟踪信息 | 在互斥锁保护下共享回调快照，然后在互斥锁之外调用回调 |
+| sink 替换 | 注册表交换和旧捕获的销毁应在锁之外进行。 |
 
-`Loadable<T>`, `std::any` and validator result costs depend on their value,
-message and collection sizes. Framework wrappers do not make those copies or
-comparisons constant-time.
+`Loadable<T>`、`std::any` 以及验证结果的开销取决于其值、消息和集合的大小。框架封装层不会使这些复制或比较操作在常数时间内完成。
 
-## 1.2.1 baseline versus 2.0 development
+## 1.2.1 基线版本与 2.0 开发版本
 
-Measured on an Apple M3 Pro with Apple Clang 21.0.0, C++23 Release,
-`-O3 -DNDEBUG`, using the same benchmark sources and compiler flags against
-both complete production trees. The old revision is `aa039f6`; the measured
-2.0 snapshot is `2f22e17`, including the ABI 2 and collection fixes documented
-in the changelog.
-Each executable had one discarded warmup, followed by five alternating
-paired runs. Values below are medians of the reported mean time per operation,
-not best-of-five results. Timing includes the allocations performed by each
-scenario; collection setup is outside its timed loop.
+在 Apple M3 Pro 处理器上使用 Apple Clang 21.0.0 编译器，C++23 Release 模式（`-O3 -DNDEBUG`），使用相同的基准源代码和编译器标志对两个完整的生产树进行测试。旧版本为 `aa039f6`，测量的 2.0 快照版本为 `2f22e17`，包含 changelog 中记录的 ABI 2 和集合修复。每个可执行文件均进行一次丢弃的预热运行，随后进行五次交替的配对运行。以下数值为每次操作报告平均时间的中位数，而非五次中的最佳结果。计时包含每个场景中进行的内存分配；集合的初始化不在其计时循环内。
 
-| Scenario | 1.2.1 | 2.0 development | Time change |
-|---|---:|---:|---:|
-| Property set, no observers | 20.5 ns | 13.2 ns | −36% |
-| Property set, one observer | 98.9 ns | 35.0 ns | −65% |
-| Property set, ten observers | 570.1 ns | 277.0 ns | −51% |
-| Five-level Computed chain | 570.8 ns | 229.0 ns | −60% |
-| Ten property sets in one batch | 250.6 ns | 102.5 ns | −59% |
-| AsyncCommand round trip | 6.24 μs | 6.25 μs | Approximately unchanged |
-| List append, no observers | 148.1 ns | 164.7 ns | +11% |
-| List append, one observer | 137.2 ns | 193.1 ns | +41% |
-| List random insert, about 10k rows | 55.45 μs | 33.18 μs | −40% |
-| List random move, about 10k rows | 307.27 μs | 30.77 μs | −90% |
-| FilteredList tail append, 10k initial rows | 11.18 μs | 0.23 μs | −98% |
-| SortedList random-key append, 10k initial rows | 8.38 μs | 17.28 μs | +106% |
-| SortedList random replacement, 10k rows | 7.11 μs | 19.62 μs | +176% |
-| MappedList tail append, 10k initial rows | 189.3 ns | 212.2 ns | +12% |
-| DistinctList new-key append, 100k initial rows | 1.90 μs | 2.50 μs | +32% |
-| PagedList append beyond a full page, 100k initial rows | 159.4 ns | 439.5 ns | +176% |
-| PagedList page hop, 50-row page | 4.54 μs | 4.20 μs | −7% |
-| GroupedList append to an existing group, 100k initial rows | 757.0 ns | 616.1 ns | −19% |
+| Scenario | 1.2.1 | 2.0 开发版本 | 时间变化 |
+| --- | ---: | ---: | ---: |
+| 属性集，无观察者 | 20.5 ns | 13.2 ns | −36% |
+| 属性集，一个观察者 | 98.9 ns | 35.0 ns | −65% |
+| 属性集，十个观察者 | 570.1 ns | 277.0 ns | −51% |
+| 五级计算链 | 570.8 ns | 229.0 ns | −60% |
+| 一批中包含十个属性集 | 250.6 ns | 102.5 ns | −59% |
+| AsyncCommand 的往返行程 | 6.24 μs | 6.25 μs | 大致保持不变 |
+| 列表追加，无观察者 | 148.1 ns | 164.7 ns | +11% |
+| 列表追加，一个观察者 | 137.2 ns | 193.1 ns | +41% |
+| 列表随机插入，约 10k 行 | 55.45 μs | 33.18 μs | −40% |
+| 列表随机移动，约10k行 | 307.27 μs | 30.77 μs | −90% |
+| FilteredList 尾部追加，初始 10k 行数据 | 11.18 μs | 0.23 μs | −98% |
+| SortedList 随机键追加，10k 初始行 | 8.38 μs | 17.28 μs | +106% |
+| SortedList 随机替换，10k 行 | 7.11 μs | 19.62 μs | +176% |
+| MappedList 尾部追加，初始 10k 行 | 189.3 ns | 212.2 ns | +12% |
+| DistinctList 新增键追加，初始 100k 行 | 1.90 μs | 2.50 μs | +32% |
+| PagedList 在满页后追加，初始 100k 行 | 159.4 ns | 439.5 ns | +176% |
+| PagedList 页面跳转，50行一页 | 4.54 μs | 4.20 μs | −7% |
+| GroupedList 追加到现有组，100k 初始行 | 757.0 ns | 616.1 ns | −19% |
 
-The macOS ARM64 SortedList P99 budget was deliberately re-established at
-130 μs after paired runs measured a median 85.6 μs with the new ordering
-contract (37.9 μs in the old tree). This retains the heavy-operation 1.5×
-margin. The FilteredList append budget was tightened from 41 μs to 1.5 μs.
-The other ceilings are unchanged.
+macOS ARM64 SortedList P99 预算在配对运行测量出新排序契约下的中位数为85.6 μs（旧树为37.9 μs）后，被有意重新设定为130 μs，保持了重操作1.5×的裕量。FilteredList append 预算从41 μs 紧缩至1.5 μs。其他上限保持不变。
 
-These are workload measurements, not an overall framework speedup. In
-particular, generic SortedList validates live comparison keys before binary
-search, including keys changed before their individual notifications. Removing
-that check made batched updates incorrect. PagedList now retains a replayable
-source mirror; its append scenario includes the mirror's first capacity growth
-inside a 1,000-operation timed loop. The other ownership and cancellation
-changes also add work to some short event paths.
+这些是工作负载的测量结果，而非整体框架的加速。特别是通用的SortedList在二分查找前会验证活的比较键，包括在各自通知之前被修改的键。移除该检查会导致批量更新错误。PagedList现在保留一个可重放的源镜像；其追加场景包括在1,000次操作的定时循环内镜像的首次容量增长。其他所有权和取消更改也会在某些短事件路径上增加工作量。
 
-Hash-table/allocator-heavy scenarios such as DistinctList varied substantially
-between paired measurement sessions. Small deltas and this host's exact ratios
-must not be extrapolated to Windows, Linux or mobile devices. Measure the
-application's value types, comparator and update pattern on the target device.
+哈希表/分配器密集型场景（如DistinctList）在配对测量会话中差异显著。小幅度变化和该宿主的精确比例不得外推至Windows、Linux或移动设备。应在目标设备上测量应用程序的值类型、比较器和更新模式。
 
-## Collection hot-path maintenance (2026-10-08)
+## 集合热路径维护 (2026-10-08)
 
-Against commit `5f95755`, the same Apple M-series host and AppleClang 21 Release
-build measured five paired runs in alternating AB/BA order after warmup. The
-median of each run's mean and sample-average P99 changed as follows:
+在提交 `5f95755` 中，同一台 Apple M 系列宿主和 AppleClang 21 Release 构建在预热后以 AB/BA 交替顺序执行了五次配对运行。每次运行的平均值和样本平均 P99 的中位数变化如下：
 
-| Scenario | Mean before / after (ns) | P99 before / after (ns) |
-|---|---:|---:|
-| ObservableList push_back, no observers | 139.5 / 110.1 | 526.7 / 494.0 |
-| FilteredList source push_back | 216.4 / 189.4 | 603.3 / 575.4 |
-| SortedList source push_back, random key | 48,483.5 / 41,083.7 | 84,262.1 / 70,409.0 |
+| Scenario | 均值（前/后，纳秒） | P99 前后 (纳秒) |
+| --- | ---: | ---: |
+| ObservableList 的 push_back，无观察者 | 139.5 / 110.1 | 526.7 / 494.0 |
+| FilteredList 源 push_back | 216.4 / 189.4 | 603.3 / 575.4 |
+| SortedList 源 push_back，随机键 | 48,483.5 / 41,083.7 | 84,262.1 / 70,409.0 |
 
-The changes remove unused subscription bookkeeping for non-reactive element
-types and reduce repeated indexing/branching in SortedList's full live-order
-scan. They do not remove comparisons, transaction staging, stable tie-breaking
-or reactive subscription installation. The benchmark workload and ceilings are
-unchanged. These are developer-host measurements with normal background load,
-not a claim that hosted-runner performance gates pass or all workloads improve.
+修改内容移除了非反应元素类型中未使用的订阅记录，并减少了 SortedList 完整实时顺序扫描中的重复索引/分支操作。它们并未移除比较、事务预处理、稳定平局处理或响应式订阅安装。基准工作负载和上限保持不变。这些是开发者宿主环境下的测量结果，包含正常后台负载，并不表示托管运行器性能门限通过或所有工作负载都有改进。
 
-## Further cost isolation
+## 进一步的开销隔离
 
-A bare worker-to-UI round-trip control now prints a diagnostic `D` row after
-the existing AsyncCommand gate. It uses the same executors, pump and sample
-shape without command properties or coroutine frames; it does not replace the
-original gated workload or change any ceiling. Compare it with the command row
-before attributing host scheduling latency to command bookkeeping.
+现有 AsyncCommand 检查之后新增一行 `D` 诊断数据，展示工作线程到 UI 线程往返的对照测量。它使用相同的执行器、泵和样本形状，不包含命令属性或协程帧；它不会替换原始受控工作负载或更改任何上限。与在归因于命令簿记的宿主调度延迟之前命令行进行比较。
 
-Concrete SortedList callables now retain their type inside one shared target:
-one erased call enters the complete scan, whose individual comparisons can be
-inlined. The public erased Comparator overload remains supported. An ordered
-source-tail insertion completes its comparisons and all required allocations
-before committing a non-throwing index/handle update under the layout lock.
-Other updates retain the existing transactional scratch path. Full live-key
-order validation and stable equal-key ordering remain mandatory.
+具体实现的 SortedList 可调用对象现在在其共享目标中保留类型：一个擦除的可调用对象进入完整的扫描，其单独的比较操作可以内联。公共的擦除 Comparator 超载仍受支持。有序源尾插入在其提交非抛出索引/句柄更新之前完成所有比较和所需分配操作，并在布局锁下进行。其他更新保留现有的事务性临时路径。完整的实时键顺序验证和稳定相等键顺序仍为强制性要求。
 
-## Reproducible measurements and acceptance
+## 可重复的测量和验收
 
-Performance acceptance has two independent results. Neither is an industry
-standard or a promise about individual-operation latency.
+性能验收有两个独立的结果。 neither 是行业标准，也不是关于单个操作延迟的承诺。
 
-1. **Historical absolute budgets** in
-   [thresholds.json](../../benchmark/thresholds.json) retain every original
-   numeric ceiling and every original `P` workload. They describe batch-mean
-   percentiles on a physical Apple M3 Pro with AppleClang 21, Release and no
-   sanitizers. `scripts/bench.py check <build-dir>` records the machine,
-   compiler, canonical CMake Release flags and 1/5/15-minute load before and after
-   measurement. Custom flags, launchers or toolchains cannot claim calibration.
-   The operational idle-profile check requires every load average to be at most
-   half the logical CPU count; this validity check is not a new calibration.
-   An incompatible or busy host returns **3, unavailable**, with all raw values
-   and reference comparisons intact. A compatible host returns 1 on a budget
-   violation, 0 only if every metric meets its ceiling. The OS/architecture
-   label alone cannot qualify a hosted VM. `--runs N` now checks **all** runs
-   and reports the worst batch-mean P99; it cannot select a passing retry.
-2. **Same-host regression** uses a separate, versioned fixed-window workload
-   and the full production trees of the candidate and published `v3.1.1`.
-   Nightly copies the exact candidate benchmark source/header/CMake harness
-   into the release checkout, then builds both with the same compiler and
-   Release options. It records source revisions, harness and binary hashes,
-   host details, warmups and every raw measurement. All `P` and `R` rows
-   retain every batch mean in sample order at six decimal places; the parser
-   independently reconstructs the mean and nearest-rank quantiles before
-   accepting them. Rounding uncertainty can only widen the ratio interval. The baseline is deliberately
-   pinned; publishing a new release does not silently move the comparison goal.
+1. **历史绝对预算**在 [thresholds.json](../../benchmark/thresholds.json) 中保留了每个原始数值上限和每个原始 `P` 工作负载。它们描述了在搭载 AppleClang 21、Release 模式且无 sanitizers 的物理 Apple M3 Pro 上的批处理均值百分位数。`scripts/bench.py check <build-dir>` 会在测量前后记录机器、编译器、标准 CMake Release 标志以及 1/5/15 分钟负载。自定义标志、启动器或工具链不能声称校准。操作空闲配置文件检查要求每个负载平均值最多为逻辑 CPU 数量的一半；此有效性检查不是新的校准。不兼容或繁忙的宿主返回 **3, unavailable**，所有原始值和参考比较保持不变。在符合要求的宿主机上，超出预算返回 1，只有所有指标都未超过上限才返回 0。仅凭操作系统和架构标签不能认定托管虚拟机合格。`--runs N` 现在检查**每次**运行，报告各批均值的最差 P99，不能挑选通过的重试结果。
+2. **同宿回归测试** 使用独立的、版本化的固定窗口工作负载和候选版本及已发布 `v3.1.1` 的完整生产树。夜间构建将候选基准的源代码/头文件/CMake harness 精确复制到发布检查出的目录中，然后使用相同的编译器和发布选项构建两者。它记录源代码修订版、harness 和二进制哈希值、主机详情、预热阶段和所有原始测量数据。所有 `P` 和 `R` 行保留按样本顺序的每个批次均值，保留六位小数；解析器在接纳之前独立重建均值和最近排名分位数。四舍五入的不确定性只能使比率区间更宽。基线被刻意固定；发布新版本不会静默地移动比较目标。
 
-The six historical executables still expose their original `P` scenarios.
-Their collection workloads grow through the timed run: ObservableList starts
-at 1,024 rows and ends at 52,224; Filtered/Sorted start at 10,000 and end at
-35,600. The historical `n=10k` label describes the initial size. Those results
-must not be presented as fixed-size collection measurements.
+六个历史可执行文件仍暴露其原始 `P` 场景。它们的集合工作负载通过定时运行增长：ObservableList 从 1,024 行开始，最终达到 52,224 行；Filtered/Sorted 从 10,000 开始，最终达到 35,600。历史 `n=10k` 标签描述的是初始大小。这些结果不得作为固定大小集合的测量值呈现。
 
-`aria_bench_regression` adds `R` rows identified by `fixed-window-v2`:
+`aria_bench_regression` 添加了由 `fixed-window-v2` 标识的 `R` 行：
 
-| Scenario | Each timed batch | Batches per executable run |
-|---|---|---:|
-| ObservableList append | 1,024 through 1,223 pre-insert rows, 200 allocations/appends | 1,024 |
-| FilteredList append | 10,000 through 10,199 pre-insert rows, 200 allocations/appends | 1,024 |
-| SortedList random-key append | Same 10,000-row seed and random keys, 200 allocations/appends | 1,024 |
-| AsyncCommand round trip | Two workers, 50 sequential execute/pump round trips | 1,024 |
+| Scenario | 每个定时批次 | 每个可执行文件运行期间的批次数量 |
+| --- | --- | ---: |
+| ObservableList 追加 | 1,024 到 1,223 个预插入行，200 次分配/追加操作 | 1,024 |
+| FilteredList 追加 | 10,000 到 10,199 个预插入行，200 次分配/追加 | 1,024 |
+| SortedList 随机键追加 | 相同 10,000 行种子和随机键，200 次分配/追加 | 1,024 |
+| AsyncCommand 往返耗时 | 两个工作线程，顺序执行 50 次命令并驱动事件循环处理返回结果 | 1,024 |
 
-Each collection fixture is recreated outside its timed batch, including the
-same initial capacity-growth opportunity on both production trees. The workload
-is a **fixed growth window**, not a claim that every operation has the same N.
-Async includes allocation, dispatch, OS scheduling and return to the UI thread.
-Every percentile uses `steady_clock`, batch elapsed time divided by operation
-count, and nearest rank. At 1,024 batches, P99 is the 1,014th ordered batch
-average. It is not the P99 of 51,200 individual commands. The earlier v1 pilot
-retained the historical 64/128/256 batch counts and produced inconclusive tail
-results; v2 increases precision without changing the 10% acceptance policy or
-historical `P` measurements.
+每个集合fixture在各自的时间批次之外重新创建，包括在生产树上相同的初始容量增长机会。工作负载是一个**固定增长窗口**，而不是声称每个操作都有相同的N。异步操作包括分配、分发、操作系统调度以及返回到UI线程。每个百分位数使用`steady_clock`，将批次经过时间除以操作次数，并使用最近排名。在1,024个批次中，P99是第1,014个有序批次的平均值。它不是51,200个单独命令的P99。早期的v1试点保留了历史64/128/256批次计数并产生了无法确定的尾部结果；v2在不改变10%接受政策或历史`P`测量的情况下提高了精度。
 
-Build an additional baseline control tree with
-`-DARIA_BENCH_CONTROL_STRETCH_PERCENT=20`. This adds a real, measured wall-clock
-wait after each unchanged percentile batch, targeting 20% of its original
-duration. The normal build compiles out this branch. The separate control
-binary identifies itself in its output; mismatched identities fail validation.
-Run the complete qualified gate with:
+构建一个额外的基准控制树，使用 `-DARIA_BENCH_CONTROL_STRETCH_PERCENT=20`。这会在每个未改变的百分位批次后添加一个实际测量的挂钟等待时间，目标是将其原始持续时间的 20%。正常构建会将此分支编译掉。单独的控制二进制文件会在其输出中标识自身；不匹配的身份会导致验证失败。运行完整的合格门：
 
 ```sh
 python3 scripts/bench.py validate --baseline <release-bin-dir> \
@@ -281,153 +170,36 @@ python3 scripts/bench.py validate --baseline <release-bin-dir> \
   --output <fresh-evidence-dir>
 ```
 
-The runner freezes and hashes its analysis, qualification code and policy before
-measurement and rechecks those files, executables and adjacent project shared
-libraries after every phase. Library aliases are hashed through their targets;
-adding, removing or replacing a library invalidates the measurement. Nonempty
-`DYLD_*`, `LD_LIBRARY_PATH`, `LD_PRELOAD` or `LD_AUDIT` overrides are rejected
-because they can bypass the recorded project library identities. System
-libraries remain part of the recorded host/compiler environment.
-It rejects any nonempty evidence directory without modifying the previous
-attempt, including one interrupted before its first measurement. The three
-independent phases are release versus itself (A-A), release versus the delay
-control, then release versus candidate.
+运行器在测量前冻结并哈希其分析、资格代码和策略，之后在每个阶段结束时重新检查这些文件、可执行文件和相邻项目共享库。库别名通过其目标进行哈希；添加、删除或替换库会使得测量失效。非空的 `DYLD_*`、`LD_LIBRARY_PATH`、`LD_PRELOAD` 或 `LD_AUDIT` 设置会被拒绝，因为它们可能绕过记录的项目库身份。系统库仍作为记录的宿主/编译器环境的一部分。它拒绝任何非空的证据目录，且不修改之前的尝试，包括在首次测量前中断的尝试。三个独立阶段分别是发布对自身（A-A）、发布对延迟控制，然后是发布对候选。
 
-The fixed `paired-median-scenario-v3.1` design keeps **64 macro blocks** per
-phase. Each macro contains one four-run block for each of the four fixed-window
-(`R`) scenarios and eight blocks for each legacy (`P`) suite. Each `R` scenario
-is launched separately with `aria_bench_regression --scenario list|filtered|sorted|async`.
-A List pair no longer waits for Filtered, Sorted and Async measurements inside
-its partner process. Each scenario retains its original fixture, reset, random
-seed, 1,024 batches and 200/200/200/50 operations per batch. Async retains two
-workers and its 100 warmup invocations. The default executable still runs all
-four scenarios.
+固定设计 `paired-median-scenario-v3.1` 每个阶段保持 **64 个宏块**。每个宏块包含四个固定窗口（`R`）场景各一个四运行块，以及每个传统（`P`）套件八个块。每个 `R` 场景通过 `aria_bench_regression --scenario list|filtered|sorted|async` 单独启动。列表对不再在其伙伴进程中等待过滤、排序和异步测量。每个场景保留其原始测试环境、重置、随机种子、1,024 批次和每批次 200/200/200/50 操作。异步保留两个工作线程及其 100 次预热调用。默认可执行文件仍运行所有四个场景。
 
-Every `R` metric has **64** paired observations and every `P` metric has
-**512**. All twelve metrics retain **mean and batch-mean P99**, for 24 statistics.
-The eight legacy metrics still cover Property/IProperty, observer, Computed
-and four trace paths. There are 1,792 paired blocks and 7,168 formal process
-calls per phase, plus 14 retained and excluded warmup processes. Scene selection
-must match the exact requested metric; missing, extra or mislabeled rows fail.
+每个 `R` 指标有 **64** 对观测值，每个 `P` 指标有 **512**。所有十二个指标保留 **均值和批次均值 P99**，共计 24 个统计量。八个遗留指标仍覆盖 Property/IProperty、observer、Computed 和四个 trace 路径。每个阶段有 1,792 对块和 7,168 个正式过程调用，加上 14 个保留并排除的 warmup 过程。场景选择必须与请求的指标完全匹配；缺少、多余或标签错误的行将失败。
 
-The predeclared seed 20261009 shuffles the four scenario slots and eight legacy
-group slots within each macro, and binary order within each legacy group.
-Each scenario/suite has an independently shuffled balanced ABBA/BAAB orientation
-list: 32 of each for `R`, 256 of each for `P`, with A the release and B the other
-binary. The full schedule is saved before warmup or sampling. No sampling stops
-early, extends after inspecting results or discards outliers. The checkpoint
-retains scenario/suite, macro, paired-block and process sequence numbers, wall
-and monotonic start/end timestamps, failed attempts and raw log references.
+预声明的种子 20261009 会为每个宏内的四个场景插槽和八个传统组插槽进行洗牌，并在每个传统组内进行二进制顺序的洗牌。每个场景/套件都有一个独立洗牌的平衡 ABBA/BAAB 方向列表：`R` 有 32 个每个，`P` 有 256 个每个，其中 A 表示释放的二进制，B 表示另一个二进制。完整的调度在预热或采样之前保存。无采样提前停止、在检查结果后延长或丢弃异常值。检查点保留场景/套件、宏、配对块和进程序列号、墙钟和单调开始/结束时间戳、失败尝试和原始日志引用。
 
-For each statistic, a block contributes the geometric ratio
-`sqrt(B1 * B2 / (A1 * A2))`. The estimand remains the **population median of these
-repeated-run ratios**, not the worst run, a ratio of pooled operations, or
-individual-operation P99. The exact binomial order-statistic method described
-by [NIST](https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/mediancl.htm)
-selects the 20th and 45th ordered ratios for `R64`, and the 221st and 292nd for
-`P512`. Every statistic receives two-sided alpha at most `0.05 / 24`. The
-resulting mixed-family joint coverage lower bound is **96.0681% per phase**,
-conditional on independent, identically distributed block ratios within each
-statistic. This is not a joint coverage claim for all three phases together.
-Bonferroni does not require the different statistics to be independent.
+对于每个统计量，一个块贡献的几何比率为 `sqrt(B1 * B2 / (A1 * A2))`。估计值保持为这些重复运行比率的**总体中位数**，而非最差运行、合并操作的比率或单个操作的 P99。如 [NIST](https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/mediancl.htm) 所述的精确二项式顺序统计量方法，为 `R64` 选择第 20 和 45 个有序比率，为 `P512` 选择第 221 和 292 个。每个统计量最多接收双侧 alpha 为 `0.05 / 24`。由此产生的混合族联合覆盖下限为 **96.0681% 每个阶段**，前提是每个统计量内独立且同分布的块比率。这并非所有三个阶段的联合覆盖声明。Bonferroni 并不要求不同统计量之间相互独立。
 
-The more densely spaced cheap blocks may cluster under a common temperature
-or scheduling state. Increasing their count, interleaving cost families,
-randomizing order and passing controls do not prove the iid assumption. These
-assumptions and the timestamped observations must remain visible when reporting
-results. Every block ratio, raw sample, repeat variation and worst-case
-cross-pair envelope remains a diagnostic; none can silently replace the stated
-estimand. Rounding can only widen the interval, and qualification independently
-reconstructs each reported interval from the saved rounding bounds for every
-block and checks its verdict.
+更密集排列的廉价块可能在共同的温度或调度状态下聚集。增加它们的数量、交错成本家族、随机化顺序并传递控制并不能证明iid假设。这些假设和时间戳观测结果在报告结果时必须保持可见。每个块比例、原始样本、重复变化和最坏情况跨对包络线仍是一个诊断信息；没有任何内容可以静默地替代所陈述的估计量。四舍五入只能扩大区间，而资格认证则独立地从每个块保存的四舍五入边界重建每个报告的区间并检查其结论。
 
-[paired-policy.json](../../benchmark/paired-policy.json) retains the **1.10**
-relative regression limit established before the earlier pilots. This 10%
-bound is a project policy choice, not a historical budget or a physical or
-statistical constant. An upper interval endpoint at most 1.10 passes; a lower
-endpoint above 1.10 is a regression (exit 1); a crossing interval is
-**inconclusive (exit 3)**. Exactly the predeclared 64/512 block counts are required.
-The twelve **batch-mean** statistics carry the regression decision; the twelve
-**batch-P99** statistics keep identical measurement and fixed-sample evidence
-requirements but are recorded as **observations**, because the tail percentile
-of batch means on shared hosts is dominated by scheduler noise rather than
-library behavior.
+[paired-policy.json](../../benchmark/paired-policy.json) 保留了在更早试点之前建立的 **1.10** 相对回归限制。这个 10% 的界限是项目政策选择，不是历史预算或物理或统计常数。上限端点最多 1.10 通过；下限端点高于 1.10 是回归（退出 1）；跨越区间是 **不确定（退出 3）**。必须恰好使用预声明的 64/512 块计数。十二个 **batch-mean** 统计值承载回归决策；十二个 **batch-P99** 统计值保持相同的测量和固定样本证据要求，但被记录为 **观察值**，因为在共享宿主上的 batch 均值尾百分位受调度器噪声而非库行为主导。
 
-All twelve A-A decision statistics must pass, and all twelve actual-delay
-decision statistics must detect regression, before the candidate is measured.
-If either control is inconclusive or contradicts its expected outcome on a
-decision statistic, the result is **measurement-unavailable (exit 3)** and
-candidate status is **not-measured**. This distinguishes an
-unqualified measurement from candidate performance. An inconclusive batch-P99
-interval is reported as an observation and does not disqualify the measurement.
-The positive control tests sensitivity to an artificial 20% wall-clock delay;
-it does not establish sensitivity to every 10% algorithm regression or
-cross-platform performance.
+所有十二个A-A决策统计必须通过，且所有十二个实际延迟决策统计必须检测到回归，候选者才被测量。如果任一控制项无法得出结论或与其预期结果矛盾，则结果为**测量不可用（退出码3）**，候选者状态为**未测量**。这区分了不合格的测量与候选者性能。一个无法得出结论的批处理P99区间将作为观察结果报告，不会使测量失效。正向控制测试对人工20%的墙上时延的敏感度；它并不建立对每个10%算法退化或跨平台性能的敏感度。
 
-Earlier four-scenario pilots used a maximum baseline-repeat veto; review found
-that veto unnecessary for bounded paired improvement and insufficient to
-establish independence. A subsequent ten-block full cross-pair-envelope pilot
-left 17 of 24 A-A statistics inconclusive before rounding audit. The later
-uniform 64-block median pilot qualified 23 of 24 A-A statistics; legacy
-`IProperty::set_any` batch-mean P99 remained inconclusive. Its 256-batch P99 is
-the third-largest batch mean per executable run. This motivates greater
-predeclared replication across the entire cheap family while retaining every
-historical sample shape. All earlier attempts keep their original results.
-The stratified design requires entirely new A-A, real-delay and candidate
-measurements; it never carries forward selected old passes or raises the 10%
-budget. More observations improve precision under the model, but cannot
-guarantee qualification on a future host or prove its assumptions.
+此前的四个场景试点使用了最大基线重复否决机制；评审发现该否决机制对于有界配对改进来说是不必要的，并且不足以建立独立性。随后的十个区块完整跨对信封试点在四舍五入审计前使24个A-A统计量中的17个结果不明确。后来的统一64区块中位数试点使24个A-A统计量中的23个合格；遗留的`IProperty::set_any`批量均值P99仍不明确。其256批次的P99是每个可执行运行中第三大的批次均值。这促使在整个廉价家族中进行更大范围的预声明复制，同时保留所有历史样本形状。所有更早的尝试都保留其原始结果。分层设计要求全新的A-A、实延迟和候选测量；它从不继承选定的旧版本或提高10%的预算。更多的观测可以提升模型的精度，但无法保证未来宿主上的合格性或证明其假设。
 
-Malformed/missing/duplicate/nonfinite/changed-workload data or failed binaries
-return 2; partial bytes and completed measurements survive the failure.
+格式错误/缺失/重复/非有限/变更工作量的数据或失败的二进制文件返回 2；部分字节和完成的测量值在失败后仍保留。
 
-Nightly requires the relative gate to pass. It separately records the absolute
-budget result: hosted VMs remain explicitly uncalibrated, while a compatible
-physical host must also pass the unchanged absolute gate. An absolute result
-marked unavailable is never described as passing. A red relative gate cannot
-be waived by the historical reference report or by a better mean alone.
+夜间构建需要相对门禁通过。它单独记录绝对预算结果：托管虚拟机保持显式未校准，而兼容的物理宿主也必须通过未改变的绝对门禁。标记为不可用的绝对结果从不被描述为通过。红色相对门禁不能通过历史参考报告或单独更好的方法来豁免。
 
-Nightly runs the same complete protocol independently on three environments:
-`macos-26` with AppleClang, `ubuntu-24.04` with GCC 14, and
-`windows-2025-vs2026` with the actual VS2026 MSVC environment and Ninja Release.
-All three performance jobs must qualify their own complete controls and pass
-their own candidate measurements. A Linux or Windows pass cannot replace an
-unavailable macOS measurement. TSan and fuzz remain separate macOS jobs.
-Windows output explicitly identifies its MSVC `/O2` Release configuration;
-project DLLs must be adjacent and are frozen alongside the `.exe` files.
-The Windows PATH and working directory are recorded, while CRT, system and
-side-by-side loader identities remain an explicit host-provenance boundary.
+Nightly 在三个环境中独立运行完整的协议：`macos-26` 使用 AppleClang，`ubuntu-24.04` 使用 GCC 14，以及 `windows-2025-vs2026` 使用实际的 VS2026 MSVC 环境和 Ninja Release。所有三个性能任务必须各自通过完整的控制并满足自身的候选测量。Linux 或 Windows 的通过不能替代不可用的 macOS 测量。TSan 和 fuzz 保持为独立的 macOS 任务。Windows 输出明确标识其 MSVC `/O2` Release 配置；项目 DLL 必须相邻并与 `.exe` 文件一同冻结。Windows 的 PATH 和工作目录被记录，而 CRT、系统和侧边加载器标识保持为显式的宿主来源边界。
 
-Runner labels and compiler versions do not fix the physical CPU or package
-patch versions. Artifacts retain actual toolchain/build commands, CPU topology
-and available platform load/memory/affinity/pressure information before and
-after measurement. These observations do not adapt samples or acceptance.
-Hosted VMs, Linux and Windows do not satisfy the historical physical M3 Pro
-calibration; their absolute-budget results remain **unavailable**.
+运行器标签和编译器版本无法确定物理 CPU 或封装补丁版本。工件保留实际工具链/构建命令、CPU 架构和平台负载/内存/亲和性/压力信息，在测量前后均保持不变。这些观察不会调整样本或接受标准。托管虚拟机、Linux 和 Windows 不满足历史物理 M3 Pro 校准；它们的绝对预算结果仍为 **unavailable**。
 
-The earlier macOS run `37821972879` had two inconclusive A-A and two inconclusive
-real-delay statistics and never measured the candidate. The v3 scenario
-schedule addresses the long time between measurements of the same scenario;
-it does not establish a particular scheduler cause or guarantee qualification.
-Separating processes changes cache/allocator history, so all controls and
-candidate samples must be collected afresh; no earlier pass is reused.
-The single Linux-only v2 attempt is supplementary evidence, not closure of the
-macOS failure. All 24 statistics, R64/P512 counts, original workloads and 1.10
-limit remain intact. Concurrent runs queue rather than cancel active samples,
-and a failing platform does not cancel another platform's campaign.
+此前的 macOS 运行 `37821972879` 有两个 inconclusive A-A 和两个 inconclusive real-delay 统计，并且从未测量候选者。v3 场景调度解决了同一场景测量之间长时间间隔的问题；它并未确立特定的调度器原因或保证合格。分离进程会改变缓存/分配器历史，因此所有控制和候选样本都必须重新收集；不重用之前的运行结果。单一 Linux 专属 v2 尝试是补充证据，而非 macOS 故障的终结。所有 24 个统计值、R64/P512 计数、原始工作负载和 1.10 限制保持完整。并发运行会排队而非取消活动样本，失败平台不会取消其他平台的活动。
 
-The separate physical M3 Pro campaign measured commit
-`77098cf3b023a5cbe063e2e3af4e50198c6b8691` against published `v3.1.1`: all
-24 A-A statistics passed, all 24 delay-control statistics detected the delay,
-all 24 candidate statistics passed, and the 12 historical budgets passed in
-one attempt. That result belongs to that measured commit and host. Later
-workflow/documentation revisions are different source identities; they do not
-inherit the physical measurement or establish Linux performance.
+独立物理 M3 Pro 活动测量了提交 `77098cf3b023a5cbe063e2e3af4e50198c6b8691` 对应发布的 `v3.1.1`：所有 24 个 A-A 统计通过，所有 24 个延迟控制统计检测到延迟，所有 24 个候选统计通过，且 12 个历史预算在一次尝试中通过。该结果属于该测量提交和宿主。后续工作流/文档修订是不同的源身份；它们不继承物理测量或建立 Linux 性能。
 
-Run benchmarks after builds and tests finish. Keep every attempted measurement;
-report ownership/memory costs with throughput. The bare-executor diagnostic `D`
-row includes framework queueing and pumping, so it is neither a pure OS floor
-nor something whose P99 can be subtracted from the command P99.
+在构建和测试完成后运行基准测试。保留每次尝试的测量数据；使用吞吐量报告所有权/内存成本。裸执行器诊断 `D` 行包含框架的排队和泵送开销，因此它既不是纯粹的 OS 基础，也不能从命令 P99 中减去其 P99。
 
-See [lifecycle](lifecycle.md), [list events](list-diff-contract.md),
-[diagnostics](diagnostics.md) and [error behavior](error-model.md).
+请参阅 [lifecycle](lifecycle.md)、[list events](list-diff-contract.md)、[diagnostics](diagnostics.md) 和 [error behavior](error-model.md)。

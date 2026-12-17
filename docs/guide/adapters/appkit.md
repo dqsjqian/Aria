@@ -1,16 +1,16 @@
-# AppKit Adapter
+# AppKit 适配器
 
-Integrating Aria with macOS native AppKit applications. The AppKit adapter provides `AppKitAdapter` (widget binding), `AppKitView` (view wrapper), and `ObservableTableSource` (NSTableView binding).
+将 Aria 与 macOS 原生 AppKit 应用程序集成。AppKit 适配器提供 `AppKitAdapter`（小部件绑定）、`AppKitView`（视图包装器）和 `ObservableTableSource`（NSTableView 绑定）。
 
-**Include:** `#include "aria/adapters/appkit/AppKitAdapter.hpp"`, `#include "aria/adapters/appkit/AppKitTableSource.hpp"`
+**包含:** `#include "aria/adapters/appkit/AppKitAdapter.hpp"`，`#include "aria/adapters/appkit/AppKitTableSource.hpp"`
 
-> **Note:** These headers are `.mm`-only — they import `<Cocoa/Cocoa.h>`. Compile the consuming file as Objective-C++.
+> **注意：** 这些头文件仅适用于 `.mm` 文件 — 它们导入 `<Cocoa/Cocoa.h>`。将使用这些文件的源文件编译为 Objective-C++。
 
 ---
 
-## Setup
+## 环境准备
 
-### Initialize
+### 初始化
 
 ```objc++
 #import "aria/adapters/appkit/AppKitAdapter.hpp"
@@ -22,16 +22,16 @@ aria::binding::BindingEngine engine(adapter,
 
 ---
 
-## AppKitView — Wrap Any NSView
+## AppKitView — 包装任意 NSView
 
 ```objc++
 // Wrap a native NSView*
 auto view = std::make_shared<aria::adapters::appkit::AppKitView>(textField);
 ```
 
-`AppKitView` retains the `NSView*` via ARC (`__strong`). When the wrapper is destroyed, `fire_destroy_()` is called while the native view is still valid, allowing `BindingEngine` to clean up subscriptions.
+`AppKitView` 通过 ARC (`__strong`) 保留 `NSView*`。当包装器被销毁时，在原生视图仍有效的情况下调用 `fire_destroy_()`，允许 `BindingEngine` 清理订阅。
 
-### Type-Safe Cast
+### 类型安全的转换
 
 ```objc++
 auto* tf = view->as<NSTextField>();
@@ -39,9 +39,9 @@ auto* tf = view->as<NSTextField>();
 
 ---
 
-## Widget Bindings
+## 控件绑定
 
-### Text (NSTextField — editable + uneditable)
+### NSTextField 控件支持可编辑和不可编辑两种状态。
 
 ```objc++
 aria::Property<std::string> name{"Alice"};
@@ -55,9 +55,9 @@ auto lbl_view = std::make_shared<aria::adapters::appkit::AppKitView>(labelField)
 engine.bind_text_oneway(name, *lbl_view);
 ```
 
-Internally, `on_text_changed` uses an `AriaTextDelegate` conforming to `NSTextFieldDelegate`, capturing `textDidChange:` notifications.
+内部，`on_text_changed` 使用一个符合 `NSTextFieldDelegate` 的 `AriaTextDelegate`，捕获 `textDidChange:` 通知。
 
-### Bool (NSButton with NSSwitchButton style)
+### 布尔值（NSButton 与 NSSwitchButton 风格）
 
 ```objc++
 aria::Property<bool> enabled{true};
@@ -66,9 +66,9 @@ auto sw_view = std::make_shared<aria::adapters::appkit::AppKitView>(switchButton
 engine.bind_bool(enabled, *sw_view);
 ```
 
-Uses `AriaToggleTarget` as the action target for the switch button.
+使用 `AriaToggleTarget` 作为开关按钮的操作目标。
 
-### Int (NSStepper)
+### 整数（NSStepper）
 
 ```objc++
 aria::Property<int> count{0};
@@ -77,7 +77,7 @@ auto stepper_view = std::make_shared<aria::adapters::appkit::AppKitView>(stepper
 engine.bind_int(count, *stepper_view);
 ```
 
-### Double (NSSlider)
+### 双值（NSSlider）
 
 ```objc++
 aria::Property<double> brightness{0.5};
@@ -86,7 +86,7 @@ auto slider_view = std::make_shared<aria::adapters::appkit::AppKitView>(slider);
 engine.bind_double(brightness, *slider_view);
 ```
 
-### Click (NSButton — push button)
+### 点击（NSButton — 按钮）
 
 ```objc++
 aria::Command<> save_cmd{[&] { do_save(); }};
@@ -95,9 +95,9 @@ auto btn_view = std::make_shared<aria::adapters::appkit::AppKitView>(saveButton)
 engine.bind_command(save_cmd, *btn_view);
 ```
 
-Uses `AriaClickTarget` as the action target.
+使用 `AriaClickTarget` 作为操作目标。
 
-### Visible / Enabled (Any NSView)
+### 可见 / 启用（任何 NSView）
 
 ```objc++
 aria::Property<bool> has_results{false};
@@ -109,23 +109,23 @@ engine.bind_enabled(can_save, *btn_view);
 
 ---
 
-## Supported Controls Summary
+## 支持的控件
 
-| Control | Binding | Direction |
-|---------|---------|-----------|
-| `NSTextField` (editable) | `bind_text` | Two-way |
-| `NSTextField` (uneditable) | `bind_text_oneway` | VM→View |
-| `NSButton` (switch/check) | `bind_bool` | Two-way |
-| `NSStepper` | `bind_int` | Two-way |
-| `NSSlider` | `bind_double` | Two-way |
-| `NSButton` (push) | `bind_command` | View→VM |
-| Any `NSView` | `bind_visible` / `bind_enabled` | VM→View |
+| Control | 绑定 | Direction |
+| --------- | --------- | ----------- |
+| `NSTextField`（可编辑） | `bind_text` | 双向沟通/交流 |
+| `NSTextField`（不可编辑） | `bind_text_oneway` | VM→View |
+| `NSButton`（开关/复选框） | `bind_bool` | 双向沟通/交流 |
+| `NSStepper` | `bind_int` | 双向沟通/交流 |
+| `NSSlider` | `bind_double` | 双向沟通/交流 |
+| `NSButton`（推按钮） | `bind_command` | View→VM |
+| 任何`NSView` | `bind_visible` / `bind_enabled` | VM→View |
 
 ---
 
-## ObservableTableSource — Drive NSTableView
+## ObservableTableSource — 驱动 NSTableView
 
-Bridge any `ObservableList<T>` (or derived list) onto `NSTableView`:
+将任意 `ObservableList<T>`（或派生列表）桥接到 `NSTableView`：
 
 ```objc++
 #import "aria/adapters/appkit/AppKitTableSource.hpp"
@@ -144,37 +144,37 @@ aria::adapters::appkit::ObservableTableSource<Task> source{
     tableView, vm.tasks, render};
 ```
 
-### Event Mapping
+### 事件映射
 
-| Aria Event | NSTableView Call |
-|------------|-----------------|
+| Aria 事件 | NSTableView Call |
+| ------------ | ----------------- |
 | `Insert` | `insertRowsAtIndexes:withAnimation:` |
 | `Remove` | `removeRowsAtIndexes:withAnimation:` |
 | `Replace` / `ItemChanged` | `reloadDataForRowIndexes:columnIndexes:` |
 | `Move` | `moveRowAtIndex:toIndex:` |
 | `Reset` | `reloadData` |
 
-### Thread Safety
+### 线程安全
 
-If the source list mutates from a background thread, the bridge dispatches the change to the main queue via `dispatch_async(dispatch_get_main_queue(), ...)`. Items are resolved at emit time to prevent stale reads.
+如果源列表在后台线程发生变异，桥会通过 `dispatch_async(dispatch_get_main_queue(), ...)` 将变化分发到主线程。项在发出时解析以防止过时读取。
 
-### Lifetime
+### 生命周期
 
-The bridge holds a non-owning `__weak` reference to the `NSTableView`. On destruction:
+桥持有一个非拥有 `__weak` 引用来 `NSTableView`。销毁时：
 
-1. Drops the subscription (stops receiving events)
-2. Sets `detached` flag (in-flight queued blocks bail out)
-3. Zeros `dataSource` / `delegate` if still pointing at the bridge's ObjC object
-
----
-
-## Threading
-
-AppKit widgets must be accessed from the main thread. The adapter assumes all methods are called there. If you write to a `Property` from a background thread, use `DispatchPolicy::SmartMarshal` with a main-thread dispatcher to ensure VM→View updates land on the main thread.
+1. 取消订阅（停止接收事件）
+2. 设置 `detached` 标志（在途队列块放弃处理）
+3. 若 `dataSource` / `delegate` 仍指向桥接的 ObjC 对象，则将其置零
 
 ---
 
-## Full Example
+## 线程约束
+
+AppKit 的控件必须从主线程访问。适配器假设所有方法都在主线程调用。如果你在后台线程写入一个 `Property`，请使用 `DispatchPolicy::SmartMarshal` 并搭配主线程分发器，以确保 VM→View 的更新在主线程执行。
+
+---
+
+## 完整示例
 
 ```objc++
 // ViewController.mm
@@ -209,8 +209,8 @@ AppKit widgets must be accessed from the main thread. The adapter assumes all me
 
 ---
 
-## See Also
+## 延伸阅读
 
-- [View Binding →](../binding.md) — BindingEngine API reference
-- [Collections →](../collections.md) — ObservableList and derived views
-- [AriaTools →](https://github.com/dqsjqian/AriaTools) — flagship cross-platform application (Qt, iOS, Android; Web in progress)
+- [视图绑定 →](../binding.md) — BindingEngine API 参考
+- [集合 →](../collections.md) — 可观察列表及其派生视图
+- [AriaTools →](https://github.com/dqsjqian/AriaTools) — 主力跨平台应用（Qt、iOS、Android；Web 进行中）

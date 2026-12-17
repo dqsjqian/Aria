@@ -1,12 +1,10 @@
-# Aria
+<h1 align="center"><img src="docs/marketing/images/aria-banner.svg" width="100%" alt="Aria · One C++23 core for CLI, desktop, mobile and web"></h1>
 
-**Give everyone the power to build software of their own.**
+<p align="center"><strong>Give everyone the power to build software of their own.</strong><br>Our goal: build the world’s most powerful industrial-grade C++23 toolkit for cross-platform apps.</p>
 
-Our goal: build the world’s most powerful industrial-grade C++23 toolkit for cross-platform apps.
+[简体中文](README.md)　·　[Get started](docs/getting-started.md)　·　[Run the example](#start-here)　·　[API](https://dqsjqian.github.io/Aria/)　·　[CI](https://github.com/dqsjqian/Aria/actions/workflows/ci.yml)　·　[MIT](LICENSE)
 
-**3.5 is a maintenance line** focused on compatibility, reliability and security fixes.
-
-[简体中文](README.md) · [Get started](docs/getting-started.md) · [API](https://dqsjqian.github.io/Aria/) · [CI](https://github.com/dqsjqian/Aria/actions/workflows/ci.yml) · [MIT](LICENSE)
+**[3.5 is a maintenance line](docs/ROADMAP.md)** focused on compatibility, reliability and security fixes.
 
 ## One core. Many ways in.
 

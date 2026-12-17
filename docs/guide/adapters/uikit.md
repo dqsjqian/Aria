@@ -1,16 +1,16 @@
-# UIKit Adapter
+# UIKit 适配器
 
-Integrating Aria with iOS native UIKit applications. The UIKit adapter provides `UIKitAdapter` (widget binding) and `UIKitView` (view wrapper).
+将 Aria 与 iOS 原生 UIKit 应用集成。UIKit 适配器提供 `UIKitAdapter`（小部件绑定）和 `UIKitView`（视图包装器）。
 
-**Include:** `#include "aria/adapters/uikit/UIKitAdapter.hpp"`
+**包含：** `#include "aria/adapters/uikit/UIKitAdapter.hpp"`
 
-> **Note:** This header is `.mm`-only — it imports `<UIKit/UIKit.h>`. Compile the consuming file as Objective-C++. The CMake target is INTERFACE because UIKit only links inside an iOS app target; the consuming application compiles the `.mm` directly.
+> **注意：** 此头文件仅适用于 `.mm` 文件 —— 它导入了 `<UIKit/UIKit.h>`。将使用该文件的源文件编译为 Objective-C++。CMake 目标为 INTERFACE，因为 UIKit 仅在 iOS 应用目标中链接；使用该 `.mm` 的应用程序直接编译该文件。
 
 ---
 
-## Setup
+## 环境准备
 
-### Initialize
+### 初始化
 
 ```objc++
 #import "aria/adapters/uikit/UIKitAdapter.hpp"
@@ -22,16 +22,16 @@ aria::binding::BindingEngine engine(adapter,
 
 ---
 
-## UIKitView — Wrap Any UIView
+## UIKitView — 包裹任意 UIView
 
 ```objc++
 // Wrap a native UIView*
 auto view = std::make_shared<aria::adapters::uikit::UIKitView>(textField);
 ```
 
-`UIKitView` retains the `UIView*` via ARC (`__strong`). On destruction, `fire_destroy_()` is called while the native view is still valid, letting `BindingEngine` clean up subscriptions.
+`UIKitView` 通过 ARC (`__strong`) 保留 `UIView*`。在销毁时，`fire_destroy_()` 被调用，此时原生视图仍有效，允许 `BindingEngine` 清理订阅。
 
-### Type-Safe Cast
+### 类型安全的转换
 
 ```objc++
 auto* tf = view->as<UITextField>();
@@ -39,9 +39,9 @@ auto* tf = view->as<UITextField>();
 
 ---
 
-## Widget Bindings
+## 控件绑定
 
-### Text (UITextField)
+### 文本输入框（UITextField）
 
 ```objc++
 aria::Property<std::string> query{""};
@@ -51,9 +51,9 @@ auto tf_view = std::make_shared<aria::adapters::uikit::UIKitView>(searchField);
 engine.bind_text(query, *tf_view);
 ```
 
-Internally, `on_text_changed` uses an `AriaUITextTarget` that hooks into `UIControlEventEditingChanged`.
+内部，`on_text_changed` 使用一个 `AriaUITextTarget`，它绑定到 `UIControlEventEditingChanged`。
 
-### Bool (UISwitch)
+### 布尔值（UISwitch）
 
 ```objc++
 aria::Property<bool> notifications_enabled{true};
@@ -62,9 +62,9 @@ auto sw_view = std::make_shared<aria::adapters::uikit::UIKitView>(toggleSwitch);
 engine.bind_bool(notifications_enabled, *sw_view);
 ```
 
-Uses `AriaUIToggleTarget` hooked to `UIControlEventValueChanged`.
+使用 `AriaUIToggleTarget` 绑定到 `UIControlEventValueChanged`。
 
-### Int (UIStepper)
+### 整数（UIStepper）
 
 ```objc++
 aria::Property<int> quantity{1};
@@ -73,9 +73,9 @@ auto stepper_view = std::make_shared<aria::adapters::uikit::UIKitView>(stepper);
 engine.bind_int(quantity, *stepper_view);
 ```
 
-Uses `AriaUIStepperTarget` hooked to `UIControlEventValueChanged`.
+使用 `AriaUIStepperTarget` 绑定到 `UIControlEventValueChanged`。
 
-### Double (UISlider)
+### 双精度浮点数（UISlider）
 
 ```objc++
 aria::Property<double> brightness{0.5};
@@ -84,9 +84,9 @@ auto slider_view = std::make_shared<aria::adapters::uikit::UIKitView>(brightness
 engine.bind_double(brightness, *slider_view);
 ```
 
-Uses `AriaUISliderTarget` hooked to `UIControlEventValueChanged`.
+使用 `AriaUISliderTarget` 绑定到 `UIControlEventValueChanged`。
 
-### Click (UIButton)
+### 点击（UIButton）
 
 ```objc++
 aria::Command<> submit_cmd{[&] { do_submit(); }};
@@ -95,9 +95,9 @@ auto btn_view = std::make_shared<aria::adapters::uikit::UIKitView>(submitButton)
 engine.bind_command(submit_cmd, *btn_view);
 ```
 
-Uses `AriaUIClickTarget` hooked to `UIControlEventTouchUpInside`.
+使用 `AriaUIClickTarget` 绑定到 `UIControlEventTouchUpInside`。
 
-### Visible / Enabled (Any UIView)
+### 可见 / 启用（任何 UIView）
 
 ```objc++
 aria::Property<bool> has_results{false};
@@ -109,27 +109,27 @@ engine.bind_enabled(can_submit, *btn_view);
 
 ---
 
-## Supported Controls Summary
+## 支持的控件
 
-| Control | Binding | Direction |
-|---------|---------|-----------|
-| `UITextField` | `bind_text` | Two-way |
+| Control | 绑定 | Direction |
+| --------- | --------- | ----------- |
+| `UITextField` | `bind_text` | 双向沟通/交流 |
 | `UILabel` | `bind_text_oneway` | VM→View |
-| `UISwitch` | `bind_bool` | Two-way |
-| `UIStepper` | `bind_int` | Two-way |
-| `UISlider` | `bind_double` | Two-way |
+| `UISwitch` | `bind_bool` | 双向沟通/交流 |
+| `UIStepper` | `bind_int` | 双向沟通/交流 |
+| `UISlider` | `bind_double` | 双向沟通/交流 |
 | `UIButton` | `bind_command` | View→VM |
-| Any `UIView` | `bind_visible` / `bind_enabled` | VM→View |
+| 任何`UIView` | `bind_visible` / `bind_enabled` | VM→View |
 
 ---
 
-## Threading
+## 线程约束
 
-UIKit widgets must be accessed from the main thread. The adapter assumes all methods are called there. If you write to a `Property` from a background thread, use `DispatchPolicy::SmartMarshal` with a main-thread dispatcher to ensure VM→View updates land on the main thread.
+UIKit 的控件必须从主线程访问。适配器假设所有方法都在主线程调用。如果你在后台线程写入 `Property`，请使用 `DispatchPolicy::SmartMarshal` 配合主线程分发器，确保 VM→View 的更新在主线程执行。
 
 ---
 
-## Full Example
+## 完整示例
 
 ```objc++
 // ViewController.mm
@@ -164,8 +164,8 @@ UIKit widgets must be accessed from the main thread. The adapter assumes all met
 
 ---
 
-## See Also
+## 延伸阅读
 
-- [View Binding →](../binding.md) — BindingEngine API reference
-- [AppKit Adapter →](appkit.md) — macOS counterpart
-- [AriaTools →](https://github.com/dqsjqian/AriaTools) — flagship cross-platform application (Qt, iOS, Android; Web in progress)
+- [视图绑定 →](../binding.md) — BindingEngine API 参考
+- [AppKit 适配器 →](appkit.md) — macOS 对应模块
+- [AriaTools →](https://github.com/dqsjqian/AriaTools) — 主力跨平台应用（Qt、iOS、Android；Web 进行中）

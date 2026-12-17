@@ -1,14 +1,14 @@
-# View Binding
+# 视图绑定
 
-`BindingEngine` connects state and commands to controls. Use it in the graphical host, not the shared feature. A CLI or automation job can call commands and subscribe to state directly. For callbacks from other threads, configure a dispatcher and choose an explicit dispatch policy.
+`BindingEngine` 将状态和命令连接到控件上。应在图形宿主中使用，而非共享特性。CLI 或自动化任务可直接调用命令并订阅状态。对于来自其他线程的回调，需配置分发器并选择显式分发策略。
 
-**Include:** `#include "aria/binding/binding_engine.hpp"`
+**包含：** `#include "aria/binding/binding_engine.hpp"`
 
 ---
 
 ## BindingEngine
 
-### Construction
+### 创建绑定引擎
 
 ```cpp
 #include "aria/binding/binding_engine.hpp"
@@ -25,17 +25,17 @@ aria::binding::BindingEngine engine(adapter, dispatcher,
     aria::binding::BindingEngine::DispatchPolicy::SmartMarshal);
 ```
 
-### Dispatch Policies
+### 分发策略
 
-| Policy | State → View Path | Use Case |
-|--------|---------------|----------|
-| `Direct` | Synchronous, same thread | Single-threaded apps, tests |
-| `SmartMarshal` | Direct on UI thread, post from background | Production apps |
-| `AlwaysPost` | Always post via dispatcher | Tests needing deterministic ordering |
+| 策略 | 状态到视图的路径 | 使用场景 |
+| -------- | --------------- | ---------- |
+| `Direct` | 同步，同一线程 | 单线程应用、测试 |
+| `SmartMarshal` | 直接在 UI 线程上执行，从后台线程发布 | 生产级应用应避免使用未初始化的变量，确保所有对象在使用前被正确构造，并在不再需要时及时释放资源，以防止内存泄漏和未定义行为。 |
+| `AlwaysPost` | 始终通过调度器发送消息。 | 测试需要确定性的执行顺序 |
 
 ---
 
-## One-Way Bindings (State → View)
+## 单向绑定：状态 → 视图
 
 ### bind_text_oneway
 
@@ -67,9 +67,7 @@ engine.bind_double_oneway(progress, progress_bar);
 
 ### bind_text_projected
 
-Render any `Property<T>` into a read-only text view through a `T -> std::string`
-projection. This is the lightweight one-way alternative to a full bidirectional
-`Converter` when the view never writes back (labels, status lines):
+将任意 `Property<T>` 通过一个 `T -> std::string` 的投影转换为只读文本视图。这是轻量级的单向替代方案，用于视图从不写回的情况（如标签、状态行），与完整的双向 `Converter` 相比：
 
 ```cpp
 aria::Property<int> unread{3};
@@ -81,9 +79,7 @@ engine.bind_text_projected(unread, badge_label,
 
 ### bind_optional_text
 
-Bind a `Property<std::optional<T>>` to a read-only text view. When the optional
-holds a value it is rendered through the projection; when it is `std::nullopt`
-the view shows `empty_text` (default: empty string):
+将一个 `Property<std::optional<T>>` 绑定到只读文本视图。当 optional 包含值时，通过投影进行渲染；当其为 `std::nullopt` 时，视图显示 `empty_text`（默认为空字符串）。
 
 ```cpp
 aria::Property<std::optional<std::string>> user{std::nullopt};
@@ -94,31 +90,17 @@ engine.bind_optional_text(user, welcome_label,
 // nullopt → "(signed out)"; user = "Alice" → "Welcome, Alice"
 ```
 
-> **Async-agnostic by design.** Both helpers operate purely on `Property<T>`,
-> so `BindingEngine` stays decoupled from `aria-async` at the API level (the
-> engine never names an `AsyncCommand` type). They are the
-> idiomatic way to render an `AsyncCommand`'s observable properties —
-> `last_error_message` (a `Property<std::string>`) with `bind_text_projected`,
-> and `last_result` (a `Property<std::optional<R>>`) with `bind_optional_text` —
-> without teaching `BindingEngine` about coroutines. Bind cancellation to
-> `bind_view_lifetime(view, callback)` if a view can disappear first (L-38.1).
-> Capture a cancellation handle, not a reference to a short-lived widget.
-> The owner must also reject stale results posted before cancellation.
+> **设计上与异步无关。** 两个辅助函数纯粹作用于 `Property<T>`，因此 `BindingEngine` 在 API 层面与 `aria-async` 保持解耦（引擎从未提及 `AsyncCommand` 类型）。它们是渲染 `AsyncCommand` 可观察属性的惯用方式——使用 `bind_text_projected` 渲染 `last_error_message`（一个 `Property<std::string>`），使用 `bind_optional_text` 渲染 `last_result`（一个 `Property<std::optional<R>>`），而无需向 `BindingEngine` 教授协程。若视图可能先消失，可将取消绑定到 `bind_view_lifetime(view, callback)`（L-38.1）。捕获取消句柄，而非短生命周期控件的引用。所属线程还必须拒绝取消前已发布的过时结果。
 
-### Custom hosts
+### 自定义宿主
 
-For a new graphical toolkit wrap the native handle in `IView`, implement the
-required `IViewAdapter` operations or start with `ViewAdapterBase`, and bind
-controls on their owner thread. Release native listeners before handles expire.
-Use the shared `aria/binding/testing/adapter_conformance.hpp` suite and a real
-control to check both directions, echo suppression and view destruction (L-39).
-A console host can call commands directly and observe results without an adapter.
+对于一个新的图形工具包，将原生句柄封装在 `IView` 中，实现所需的 `IViewAdapter` 操作或从 `ViewAdapterBase` 开始，并在其所属线程上绑定控件。在句柄过期前释放原生监听器。使用共享的 `aria/binding/testing/adapter_conformance.hpp` 套件和一个真实的控件来检查双向操作、回声抑制和视图销毁（L-39）。控制台宿主可以直接调用命令并观察结果，无需适配器。
 
 ---
 
-## Two-Way Bindings (State ↔ View)
+## 双向绑定：状态 ↔ 视图
 
-Two-way bindings synchronize in both directions: state changes update the view, and user input in the view writes back to the state.
+双向绑定在两个方向上同步：状态变化更新视图，而视图中的用户输入会写回状态。
 
 ### bind_text
 
@@ -150,9 +132,9 @@ engine.bind_double(price, price_input);
 
 ---
 
-## Command Bindings
+## 命令绑定（Command Bindings）
 
-### bind_command (Parameterless)
+### bind_command (无参数)
 
 ```cpp
 aria::Command<> save{[&] { do_save(); }};
@@ -162,7 +144,7 @@ engine.bind_command(save, save_button);
 // save.can_execute() drives button.enabled automatically
 ```
 
-### bind_command (Parameterized)
+### bind_command (参数化)
 
 ```cpp
 aria::Command<std::string> open{[&](const std::string& path) { /* ... */ }};
@@ -173,14 +155,13 @@ engine.bind_command(open, button, "documents/report.pdf");
 
 ---
 
-## Converters
+## 转换器
 
-When the state type doesn't match the view type, you have two options.
+当状态类型与视图类型不匹配时，您有两个选择。
 
-### One-way display: `bind_text_projected`
+### 单向显示：`bind_text_projected`
 
-For a read-only label, pass a plain projection functor (`T -> std::string`).
-No parsing back, no `Converter` needed:
+对于只读标签，传递一个普通投影函数（`T -> std::string`）。无需反向解析，也不需要 `Converter`。
 
 ```cpp
 aria::Property<bool> is_admin{true};
@@ -190,9 +171,9 @@ engine.bind_text_projected(is_admin, role_label,
     [](bool v) -> std::string { return v ? "Admin" : "Guest"; });
 ```
 
-### Two-way: `bind_text_converted`
+### 双向：`bind_text_converted`
 
-When the view must also write back, supply a `Converter<T, std::string>`:
+当视图也需要写回时，提供一个 `Converter<T, std::string>`：
 
 ```cpp
 #include "aria/binding/converter.hpp"
@@ -203,46 +184,41 @@ auto conv = aria::binding::converters::int_to_string();
 engine.bind_text_converted(quantity, quantity_field, conv);
 ```
 
-On the View → Model direction a built-in converter reports unparseable
-input through `try_to_model` (returning `std::nullopt`) or by throwing
-`ConversionError`; in both cases the engine **skips the model write**, so
-the previous value stays authoritative rather than being clobbered with a
-default-constructed one.
+在 View → Model 方向，内置转换器通过 `try_to_model`（返回 `std::nullopt`）或抛出 `ConversionError` 报告无法解析的输入；在这两种情况下，引擎**跳过模型写入**，因此先前的值保持权威，而不是被默认构造的值覆盖。
 
-### Built-In Converters
+### 内置转换器
 
-All live in `aria::binding::converters` and return a `Converter<T, U>`:
+所有内容均位于 `aria::binding::converters` 中，并返回一个 `Converter<T, U>`：
 
-| Factory | From | To |
-|---------|------|----|
+| 工厂 | From | To |
+| --------- | ------ | ---- |
 | `identity_string()` | `string` | `string` |
 | `int_to_string()` | `int` | `string` |
 | `double_to_string(int precision = 2)` | `double` | `string` |
-| `bool_to_yes_no()` | `bool` | `string` (`"yes"` / `"no"`; parses `yes`/`true`/`1` and `no`/`false`/`0`) |
+| `bool_to_yes_no()` | `bool` | `string` (`"yes"` / `"no"`; 解析 `yes`/`true`/`1` 和 `no`/`false`/`0`) |
 
-For anything else, construct a `Converter<T, U>` directly (or use
-`bind_text_projected` when the binding is one-way).
-
----
-
-## Feedback-Loop Suppression
-
-Two-way bindings create a potential loop: state change → view update → view callback → state set (same value). The engine suppresses this automatically:
-
-1. When pushing a value State → View, the engine marks the binding as "writing"
-2. The incoming View → State callback checks this flag and skips if set
-3. Result: no infinite ping-pong
+对于其他情况，请直接构造一个 `Converter<T, U>`（当绑定是一向量时，使用 `bind_text_projected`）。
 
 ---
 
-## View Lifetime
+## 反馈环抑制
 
-Views can be destroyed before the engine. When a view is destroyed:
+双向绑定可能产生一个循环：状态变化 → 视图更新 → 视图回调 → 状态设置（相同值）。引擎会自动抑制这种情况：
 
-1. `IView::on_destroy` fires
-2. The engine releases all bindings to that view
-3. Subsequent property changes silently skip the dead view
-4. Other bindings in the same engine remain active
+1. 当将一个值从 State 推送到 View 时，引擎会将该绑定标记为“正在写入”。
+2. 输入的 View → State 回调检查此标志，若已设置则跳过
+3. Result: 没有无限的 ping-pong
+
+---
+
+## 视图生命周期
+
+视图可以在引擎销毁之前被销毁。当视图被销毁时：
+
+1. `IView::on_destroy` 会触发
+2. 引擎释放该视图的所有绑定
+3. 后续属性更改静默地跳过已死的视图
+4. 其他同引擎的绑定保持活动状态
 
 ```cpp
 // View destroyed (e.g. user closes panel)
@@ -254,24 +230,24 @@ status.set("Done");  // no crash, no dangling reference
 
 ---
 
-## Clear All Bindings
+## 清除所有绑定
 
 ```cpp
 engine.clear();  // Releases every binding in one shot
 ```
 
-Called automatically in the engine's destructor.
+在引擎的析构函数中自动调用。
 
 ---
 
 ## IViewAdapter / IView
 
-Platform adapters implement `IViewAdapter` to teach the engine how to talk to native widgets:
+平台适配器通过实现 `IViewAdapter` 来教导引擎如何与原生控件进行通信：
 
-- `IView` — represents a single native widget (text getter/setter, visibility, enabled, destroy callback)
-- `IViewAdapter` — factory that creates `IView` wrappers for platform controls
+- `IView` — 表示一个单一的原生控件（文本获取/设置、可见性、启用状态、销毁回调）
+- `IViewAdapter` — 一个工厂，用于创建平台控件的 `IView` 封装器
 
-See adapter guides for platform-specific implementations:
+请参阅适配器指南以获取平台特定的实现：
 - [Qt6 →](adapters/qt6.md)
 - [AppKit →](adapters/appkit.md)
 - [UIKit →](adapters/uikit.md)
@@ -279,68 +255,56 @@ See adapter guides for platform-specific implementations:
 
 ---
 
-## Quick Reference
+## 速查表
 
-Every binding the engine ships, with its direction and the source types it
-accepts. Two rules explain the whole table:
+引擎随附的每个绑定，包括其方向和接受的源类型。两个规则解释整个表格：
 
-- **One-way (State → View) bindings accept any read-only reactive source** —
-  `Property<T>` *or* `Computed<T>` (formally, anything satisfying
-  `aria::ReadOnlyReactive`). A derived value needs no mirror property.
-- **Two-way bindings accept `Property<T>` only.** A `Computed` has no
-  write-back path, so passing one is a compile error rather than a silently
-  dropped edit.
+- **单向（State → View）绑定接受任何只读的响应式源** — `Property<T>` *或* `Computed<T>`（正式而言，任何满足 `aria::ReadOnlyReactive` 的类型）。派生值不需要镜像属性。
+- **双向绑定仅接受 `Property<T>`。** 一个 `Computed` 没有写回路径，因此传递一个会导致编译错误，而不是静默丢弃编辑。
 
-### Scalar bindings
+### 标量绑定（Scalar bindings）
 
-| Method | Direction | Source | View channel |
-|--------|-----------|--------|--------------|
-| `bind_text` | Two-way | `Property<string>` | text input |
-| `bind_text_oneway` | State → View | `Property<string>` / `Computed<string>` | label text |
-| `bind_bool` | Two-way | `Property<bool>` | checkbox / switch |
-| `bind_bool_oneway` | State → View | `Property<bool>` / `Computed<bool>` | checkbox / switch |
-| `bind_int` | Two-way | `Property<int>` | spin box / slider |
-| `bind_int_oneway` | State → View | `Property<int>` / `Computed<int>` | spin box / progress bar |
-| `bind_int64` | Two-way | `Property<int64_t>` | 64-bit numeric input |
-| `bind_int64_oneway` | State → View | `Property<int64_t>` / `Computed<int64_t>` | 64-bit numeric display |
-| `bind_uint64` | Two-way | `Property<uint64_t>` | unsigned numeric input |
-| `bind_uint64_oneway` | State → View | `Property<uint64_t>` / `Computed<uint64_t>` | unsigned numeric display |
-| `bind_float` | Two-way | `Property<float>` | slider / opacity |
-| `bind_float_oneway` | State → View | `Property<float>` / `Computed<float>` | slider / opacity |
-| `bind_double` | Two-way | `Property<double>` | slider / double spin box |
-| `bind_double_oneway` | State → View | `Property<double>` / `Computed<double>` | numeric display |
+| 方法 | Direction | 来源 | 查看通道 |
+| -------- | ----------- | -------- | -------------- |
+| `bind_text` | 双向沟通/交流 | `Property<string>` | 请提供需要翻译的文本内容。 |
+| `bind_text_oneway` | 状态 → 视图 | `Property<string>` / `Computed<string>` | 标签文本 |
+| `bind_bool` | 双向沟通/交流 | `Property<bool>` | 复选框 / 开关 |
+| `bind_bool_oneway` | 状态 → 视图 | `Property<bool>` / `Computed<bool>` | 复选框 / 开关 |
+| `bind_int` | 双向沟通/交流 | `Property<int>` | 旋转框/滑块 |
+| `bind_int_oneway` | 状态 → 视图 | `Property<int>` / `Computed<int>` | 旋转框 / 进度条 |
+| `bind_int64` | 双向沟通/交流 | `Property<int64_t>` | 64位数值输入 |
+| `bind_int64_oneway` | 状态 → 视图 | `Property<int64_t>` / `Computed<int64_t>` | 64位数值显示 |
+| `bind_uint64` | 双向沟通/交流 | `Property<uint64_t>` | 无符号数值输入 |
+| `bind_uint64_oneway` | 状态 → 视图 | `Property<uint64_t>` / `Computed<uint64_t>` | 无符号数值显示 |
+| `bind_float` | 双向沟通/交流 | `Property<float>` | 滑块 / 不透明度 |
+| `bind_float_oneway` | 状态 → 视图 | `Property<float>` / `Computed<float>` | 滑块 / 不透明度 |
+| `bind_double` | 双向沟通/交流 | `Property<double>` | 滑动条 / 双精度旋转框 |
+| `bind_double_oneway` | 状态 → 视图 | `Property<double>` / `Computed<double>` | 数值显示 |
 
-### Text projection and conversion
+### 文本投影与转换
 
-| Method | Direction | Source | Notes |
-|--------|-----------|--------|-------|
-| `bind_text_projected` | State → View | any `ReadOnlyReactive` of `T` | renders via `T → string`; the everyday "formatted label" binding |
-| `bind_optional_text` | State → View | any `ReadOnlyReactive` of `optional<T>` | renders `*opt` via `T → string`; `nullopt` shows `empty_text` |
-| `bind_text_converted` | Two-way | `Property<T>` | full `Converter<T, string>`, parses text back into `T` |
-| `bind_text_converted_oneway` | State → View | any `ReadOnlyReactive` of `T` | uses only the converter's `to_view` |
+| 方法 | Direction | 来源 | 说明 |
+| -------- | ----------- | -------- | ------- |
+| `bind_text_projected` | 状态 → 视图 | 任何 `ReadOnlyReactive` 类型的 `T` | 通过 `T → string` 渲染；日常的 "格式化标签" 绑定 |
+| `bind_optional_text` | 状态 → 视图 | 任何 `ReadOnlyReactive` 的 `optional<T>` | 通过 `T → string` 显示 `*opt`，遇到 `nullopt` 时显示 `empty_text` |
+| `bind_text_converted` | 双向沟通/交流 | `Property<T>` | 完整的 `Converter<T, string>`，将文本解析回 `T` |
+| `bind_text_converted_oneway` | 状态 → 视图 | 任何 `ReadOnlyReactive` 类型的 `T` | 使用仅 converter 的 `to_view` |
 
-### State, commands, lifetime
+### 状态、命令、生命周期
 
-| Method | Direction | Source | Notes |
-|--------|-----------|--------|-------|
-| `bind_visible` | State → View | `Property<bool>` / `Computed<bool>` | inherently one-way — the view never writes visibility back |
-| `bind_enabled` | State → View | `Property<bool>` / `Computed<bool>` | inherently one-way |
-| `bind_command` | View → State | `Command<Args...>` | click → `execute(args...)`; also drives `enabled` from `can_execute(args...)` |
-| `bind_view_lifetime` | — | `std::function<void()>` | fires once on view-destroy (or engine teardown); use to cancel in-flight async work |
-| `adopt` | — | `Subscription` | hands an arbitrary subscription to the view's per-view bucket, released on view-destroy |
+| 方法 | Direction | 来源 | 说明 |
+| -------- | ----------- | -------- | ------- |
+| `bind_visible` | 状态 → 视图 | `Property<bool>` / `Computed<bool>` | 本质上是单向的——视图永远不会将可见性写回。 |
+| `bind_enabled` | 状态 → 视图 | `Property<bool>` / `Computed<bool>` | 本质上是单向的 |
+| `bind_command` | 视图 → 状态 | `Command<Args...>` | 点击 → `execute(args...)`；同时从 `can_execute(args...)` 驱动 `enabled`。 |
+| `bind_view_lifetime` | — | `std::function<void()>` | 在视图销毁（或引擎销毁）时触发一次；用于取消正在进行的异步工作 |
+| `adopt` | — | `Subscription` | 传递一个任意的订阅给视图的每个视图桶，视图销毁时释放。 |
 
-> **When no binding fits**, write the `on_changed` by hand and hand the
-> resulting `Subscription` to `adopt(view, std::move(sub))`. That keeps the
-> lifetime story identical to a real binding — released on view-destroy — and
-> avoids the usual workaround of a long-lived subscription vector that never
-> releases anything.
+> **当没有合适的绑定时**，手动写出 `on_changed`，并将结果 `Subscription` 交给 `adopt(view, std::move(sub))`。这使得生命周期故事与真实绑定完全一致 —— 在视图销毁时释放，并避免了通常需要长期存在的订阅向量作为变通方法的问题。
 >
-> Composite labels are the common case: a binding has exactly one source, so
-> a label reading *two* values either gets a `Computed` on the feature that
-> combines them (then it is a one-line `bind_text_oneway`), or stays a manual
-> `on_changed` + `adopt`.
+> 组合标签是常见情况：一个绑定只有一个来源，因此一个读取两个值的标签要么在组合它们的特性上获得一个`Computed`（此时它是一个单行的`bind_text_oneway`），要么保持手动的`on_changed` + `adopt`。
 
-### Binding a derived value
+### 绑定一个派生值
 
 ```cpp
 // feature
@@ -357,17 +321,12 @@ engine.bind_text(vm.per_person, input);   // ✗ compile error: not writable
 
 ---
 
-## See Also
+## 延伸阅读
 
-- [Feature lifecycle →](feature.md) — shared state and actions
-- [Reactive Core →](reactive-core.md) — `Property` and `Command` that bindings consume
-- [Lifecycle & Threading →](../reference/lifecycle.md) — thread-affinity and dispatch policies
+- [特性生命周期 →](feature.md) — 共享状态和操作
+- [响应式核心 →](reactive-core.md) — `Property` 和 `Command` 是绑定所消费的。
+- [生命周期与线程 →](../reference/lifecycle.md) — 线程亲和性与分发策略
 
-## Adapter callbacks from worker threads
+## 适配器如何处理工作线程的回调
 
-For HTTP input, construct the engine with the graph owner's dispatcher and
-`BindingEngine::DispatchPolicy::SmartMarshal` (or `AlwaysPost`). These policies
-apply to both binding directions, including converted text and commands.
-`Direct` requires callbacks to already run on the graph thread. Keep binding
-setup, teardown, Property and Command lifetimes on that thread. Posted input
-is discarded if its view binding is cleared or destroyed before delivery.
+对于 HTTP 输入，使用图所属线程的调度器构造引擎，并采用 `BindingEngine::DispatchPolicy::SmartMarshal`（或 `AlwaysPost`）。这些策略适用于双向绑定，包括转换后的文本和命令。`Direct` 需要回调已在图线程上运行。保持绑定的设置、销毁、Property 和 Command 的生命周期在该线程上。若视图绑定在交付前被清除或销毁，则已发布的输入将被丢弃。
