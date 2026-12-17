@@ -56,7 +56,11 @@ def pinned_versions(requirements: Path) -> dict[str, str]:
         match = _PIN.match(line)
         if not match:
             raise BootstrapError(f"{requirements}: requirement is not pinned to one version: {line!r}")
-        pins[_canonical(match.group(1))] = match.group(2) or match.group(3)
+        name = _canonical(match.group(1))
+        version = match.group(2) or match.group(3)
+        if name in pins and pins[name] != version:
+            raise BootstrapError(f"{requirements}: conflicting pins for {name}: {pins[name]} and {version}")
+        pins[name] = version
     if not pins:
         raise BootstrapError(f"{requirements}: no pinned requirements")
     return pins
@@ -154,33 +158,39 @@ def ensure(requirements, *, tools=("cmake", "ninja"), argv=None) -> None:
     hint = compiler_hint()
     if hint:
         raise BootstrapError(f"no C/C++ compiler was found. Install one with:\n    {hint}")
+    arguments = sys.argv if argv is None else argv
+    offline = '--offline' in arguments or os.environ.get('FORGEDEPS_OFFLINE', '') not in ('', '0')
     if satisfied(pins):
-        _add_missing_tools(root, tools)
+        _add_missing_tools(root, tools, offline=offline)
         return
     if os.environ.get(_REENTRY):
         raise BootstrapError(f"the prepared environment {os.environ[_REENTRY]} still does not provide "
                              f"{', '.join(f'{name}=={version}' for name, version in pins.items())}")
-    _prepare(root, requirements, pins)
+    _prepare(root, requirements, pins, offline=offline)
     python = environment_python(root)
     if unregistered:
         _run([python, "-m", "forgedeps", "init", str(home)], "register the ForgeDeps workspace")
-    _add_missing_tools(root, tools)
+    _add_missing_tools(root, tools, offline=offline)
     _reenter(python, argv)
 
 
-def _prepare(root: Path, requirements: Path, pins: dict[str, str]) -> None:
+def _prepare(root: Path, requirements: Path, pins: dict[str, str], *, offline=False) -> None:
     marker = root / ".forgedeps-ready"
-    if marker.is_file():
+    python = environment_python(root)
+    if marker.is_file() and python.is_file():
         return
+    if offline:
+        raise BootstrapError(f"offline: missing pinned environment at {root}; prepare {requirements} online first")
     root.parent.mkdir(parents=True, exist_ok=True)
     with _Lock(root.with_name(root.name + ".lock")):
-        if marker.is_file():
+        if marker.is_file() and python.is_file():
             return
-        if root.exists():
-            shutil.rmtree(root)  # an interrupted earlier attempt
+        if marker.exists():
+            raise BootstrapError(f"prepared environment is missing its interpreter: {python}")
         print(f"forgedeps bootstrap: preparing {root}", file=sys.stderr, flush=True)
-        _create_environment(root)
-        python = environment_python(root)
+        # Another consumer may already be using CMake or Ninja from this venv.
+        if not python.is_file():
+            _create_environment(root)
         if not shutil.which("git"):
             raise BootstrapError("git is required to install the pinned build tooling")
         _run([python, "-m", "pip", "install", "--disable-pip-version-check", "--quiet",
@@ -188,24 +198,26 @@ def _prepare(root: Path, requirements: Path, pins: dict[str, str]) -> None:
         marker.write_text(json.dumps(pins, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def _add_missing_tools(root: Path, tools) -> None:
+def _add_missing_tools(root: Path, tools, *, offline=False) -> None:
     """Install pip-distributed build tools that are not on PATH; prepend them."""
     missing = [name for name in tools if name in _PIP_TOOLS and not shutil.which(name)]
     if not missing:
         return
+    scripts = environment_scripts(root)
     python = environment_python(root)
-    if not python.is_file():
-        print(f"forgedeps bootstrap: preparing {root}", file=sys.stderr, flush=True)
-        root.parent.mkdir(parents=True, exist_ok=True)
-        with _Lock(root.with_name(root.name + ".lock")):
+    if offline and not python.is_file():
+        raise BootstrapError('offline: missing build tools: ' + ', '.join(missing))
+    root.parent.mkdir(parents=True, exist_ok=True)
+    with _Lock(root.with_name(root.name + '.lock')):
+        absent = [name for name in missing if not shutil.which(name, path=str(scripts))]
+        if offline and absent:
+            raise BootstrapError('offline: missing build tools: ' + ', '.join(absent))
+        if absent:
             if not python.is_file():
                 _create_environment(root)
-    scripts = environment_scripts(root)
-    absent = [name for name in missing if not shutil.which(name, path=str(scripts))]
-    if absent:
-        _run([python, "-m", "pip", "install", "--disable-pip-version-check", "--quiet",
-              *(_PIP_TOOLS[name] for name in absent)], "install " + ", ".join(absent))
-    os.environ["PATH"] = str(scripts) + os.pathsep + os.environ.get("PATH", "")
+            _run([python, '-m', 'pip', 'install', '--disable-pip-version-check', '--quiet',
+                  *(_PIP_TOOLS[name] for name in absent)], 'install ' + ', '.join(absent))
+    os.environ['PATH'] = str(scripts) + os.pathsep + os.environ.get('PATH', '')
 
 
 def _create_environment(root: Path) -> None:
