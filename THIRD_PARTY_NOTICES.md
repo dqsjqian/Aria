@@ -6,7 +6,7 @@ Aria 自有代码采用 [MIT 许可证](LICENSE)。第三方组件仍适用各�
 
 | 组件 | 当前选择 | 许可证 | 用途 |
 |---|---|---|---|
-| [Mira](https://github.com/dqsjqian/Mira) | 1.5.0 | MIT | 为可选 HTTP 适配器提供传输和按需启用的 TLS。该集成不启用 WebSocket、HTTP/2 或 HTTP/3。 |
+| [Mira](https://github.com/dqsjqian/Mira) | 1.6.0 | MIT | 为可选 HTTP 适配器提供传输和按需启用的 TLS。该集成不启用 WebSocket、HTTP/2 或 HTTP/3。 |
 | [nlohmann/json](https://github.com/nlohmann/json) | 3.12.0 | MIT | HTTP 适配器的 JSON 实现，二进制文件可能包含编译后的模板代码。 |
 | [OpenSSL](https://github.com/openssl/openssl) | 4.1.0 | Apache-2.0 | 为 HTTP 提供 TLS，随包构建时生成静态库。 |
 | [doctest](https://github.com/doctest/doctest) | 2.5.3 | MIT；内嵌部分适用 Boost-1.0 | 只用于测试，不属于安装后的 Aria 库。 |
@@ -14,7 +14,7 @@ Aria 自有代码采用 [MIT 许可证](LICENSE)。第三方组件仍适用各�
 
 ## 源码归属
 
-- **Mira**：Copyright (c) 2026 dqsjqian。见所选源码中的 [LICENSE](https://github.com/dqsjqian/Mira/blob/v1.5.0/LICENSE)。
+- **Mira**：Copyright (c) 2026 dqsjqian。见所选源码中的 [LICENSE](https://github.com/dqsjqian/Mira/blob/v1.6.0/LICENSE)。
 - **nlohmann/json**：Copyright (c) 2013–2025 Niels Lohmann。见 [LICENSE.MIT](https://github.com/nlohmann/json/blob/55f93686c01528224f448c19128836e7df245f72/LICENSE.MIT)。使用 MIT 许可的内嵌代码还包括 Evan Nemerson（2016–2021）的 `include/nlohmann/thirdparty/hedley/hedley.hpp`、Florian Loitsch（2009）的 `include/nlohmann/detail/conversions/to_chars.hpp`，以及 Björn Hoehrmann（2008–2009）和 The Abseil Authors（2018）的作品。安装时会将所选 JSON 头文件中的 SPDX 归属声明提取到 `json-ATTRIBUTIONS.txt`。
 - **OpenSSL**：见 [LICENSE.txt](https://github.com/openssl/openssl/blob/2f4e3a5fec05394068cfa7379890ab552483a8a6/LICENSE.txt)。所选归档没有单独的 `NOTICE` 文件。分发修改版时，保留适用的上游声明并标注变更。随附的 Text::Template 1.56 仅为构建工具，采用 GPL-1.0-or-later 或 Artistic-1.0，不会链接进 Aria。
 - **doctest**：Copyright (c) 2016–2023 Viktor Kirilov。所选头文件还标明 Catch/lest 部分适用 [Boost Software License 1.0](https://www.boost.org/LICENSE_1_0.txt)。重新分发测试源码时须保留声明。当前构建使用经过校验、内容未经修改的下载文件。

@@ -42,11 +42,11 @@
         "checksum_source": "github-release-asset",
         "request_hash": "8586774eb848fe437236e66f9f300291a015b405e00aee192b38e0fec53db970",
         "requested": "latest",
-        "revision": "6e1d98acafc00b202c018a0b6cb228d822b29afc",
-        "sha256": "38e44eed71ed576a7e22569134ee30e44e48875edd989593959e06fbd639fa0a",
-        "tag": "v1.5.0",
-        "url": "https://github.com/dqsjqian/Mira/releases/download/v1.5.0/Mira-1.5.0.tar.gz",
-        "version": "1.5.0"
+        "revision": "489dd1f9290c4654801d158729c1492d82340fce",
+        "sha256": "2b1046529b216caf14b0c2c62d0b069a0191f79cd971a70eb14d25abe60d3798",
+        "tag": "v1.6.0",
+        "url": "https://github.com/dqsjqian/Mira/releases/download/v1.6.0/Mira-1.6.0.tar.gz",
+        "version": "1.6.0"
       },
       "tag_prefix": "v"
     },
