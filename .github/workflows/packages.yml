@@ -1,0 +1,169 @@
+name: packages
+
+# Builds the artifact packages of a release and uses them from an independent project.
+# Run it by hand on main before tagging. A version tag then prepares a draft release
+# with every file attached; publishing the draft stays a deliberate step.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+  GCC_VERSION: "16"
+  PYTHON_VERSION: "3.14"
+  NDK_VERSION: 30.0.16248370
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macOS runners are scarce, so one of them builds every Apple target.
+          - { name: apple,         os: xcode-27, targets: macos ios iossimulator }
+          - { name: android,       os: ubuntu-26.04 }
+          - { name: linux,         os: ubuntu-26.04, container: gcc:16 }
+          - { name: windows-msvc,  os: windows-2025-vs2026 }
+          - { name: windows-mingw, os: windows-2025-vs2026 }
+    container:
+      image: ${{ matrix.container || '' }}
+    defaults:
+      run:
+        shell: ${{ matrix.name == 'windows-mingw' && 'msys2 {0}' || 'bash' }}
+    steps:
+      # The published revision is compared with Git, so both the native and the
+      # MSYS2 client must see the files exactly as they were committed.
+      - name: Check out unmodified line endings
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up GCC 16 and Python
+        if: matrix.container
+        run: |
+          .github/scripts/setup-gcc-container.sh qt6-base-dev libgl1-mesa-dev
+          echo "QT_PREFIX=/usr" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: env.VIRTUAL_ENV == ''
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Select the newest released Xcode
+        if: runner.os == 'macOS'
+        run: .github/scripts/select-xcode.sh
+      - name: Install Qt
+        if: runner.os == 'macOS'
+        run: |
+          brew install qtbase
+          echo "QT_PREFIX=$(brew --prefix qtbase)" >> "$GITHUB_ENV"
+      # The released aqtinstall (3.3.0) cannot read the repository layout of Qt 6.11
+      # and newer, but its main branch can. Drop aqtsource after the next release.
+      - uses: jurplel/install-qt-action@v4
+        if: matrix.name == 'windows-msvc'
+        with:
+          version: '6.12.1'
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          setup-python: false
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
+      - name: Install the pinned NDK
+        if: matrix.name == 'android'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        if: matrix.name == 'windows-msvc'
+      - name: Install the UCRT64 toolchain
+        if: matrix.name == 'windows-mingw'
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-qt6-base
+      - name: Install the build tools
+        env:
+          PYTHON_ROOT: ${{ env.pythonLocation }}
+        run: |
+          python=python
+          if [ "${MSYSTEM:-}" = UCRT64 ]; then python="$(cygpath -u "$PYTHON_ROOT")/python.exe"; fi
+          "$python" -m pip install -r requirements-build.txt
+          [ "${MSYSTEM:-}" = UCRT64 ] || "$python" -m pip install ninja
+          "$python" -m forgedeps init "$RUNNER_TEMP/forgedeps"
+          echo "FORGEDEPS_HOME=$RUNNER_TEMP/forgedeps" >> "$GITHUB_ENV"
+          echo "PACKAGE_PYTHON=$python" >> "$GITHUB_ENV"
+          case ${{ matrix.name }} in
+            windows-msvc)  echo "QT_PREFIX=$(cygpath -m "$QT_ROOT_DIR")" >> "$GITHUB_ENV" ;;
+            windows-mingw) echo "QT_PREFIX=$(cygpath -m /ucrt64)" >> "$GITHUB_ENV" ;;
+          esac
+          git config --global --add safe.directory '*'
+      - name: Build each package and use it from an independent project
+        run: |
+          # build/ is ignored by Git: the checkout must stay clean for the next target.
+          for target in ${{ matrix.targets || matrix.name }}; do
+            qt=${QT_PREFIX:-}
+            case "$target" in ios*) qt= ;; esac
+            "$PACKAGE_PYTHON" -m forgerecipes.publish build aria --target "$target" --output build/dist \
+              ${qt:+--qt "$qt"}
+            "$PACKAGE_PYTHON" -m forgerecipes.publish verify aria --target "$target" \
+              --packages build/dist --project tests/package --work "$RUNNER_TEMP/consumer-$target" \
+              ${qt:+--cmake-option=-DCMAKE_PREFIX_PATH="$qt"}
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ matrix.name }}
+          path: build/dist/aria-*
+          if-no-files-found: error
+
+  draft-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: dist
+      - name: Assemble the release files
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          grep -qE "^ +VERSION $version$" CMakeLists.txt || { echo "::error::tag and project version differ"; exit 1; }
+          python -m pip install -r requirements-build.txt
+          python -m forgedeps pack-index --output dist/packages.json dist/aria-*.json
+          rm dist/aria-*.json
+          git archive --format=tar.gz --prefix="Aria-$version/" -o "dist/Aria-$version.tar.gz" HEAD
+          cd dist && sha256sum -- *.tar.gz packages.json > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Prepare the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "Aria ${GITHUB_REF_NAME#v}" \
+            --notes "Built by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

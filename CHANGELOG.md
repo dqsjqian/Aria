@@ -6,6 +6,14 @@
 
 ---
 
+## 3.5.1 — 2026-12-30
+
+公共 API 与编译后的 ABI（2）不变。
+
+- 发布预编译产物包：macOS、iOS 真机、iOS 模拟器、Android、Linux、Windows（MSVC 与 MinGW UCRT64）。下游在依赖锁中写入 `"packages": "packages.json"` 即可使用，见[使用产物包](docs/dependencies.md#packages)。
+- HTTP 适配器改用 Mira 1.7.0 与 OpenSSL 4.1.1（含多项安全修复）。
+- CI 只构建 Release；内存、线程检测、模糊测试和 clang-tidy 改用保留断言的 RelWithDebInfo。Windows 上的 Qt 升到 6.12.1。
+
 ## 3.5.0 — 2026-12-16
 
 3.5 系列进入维护期。继续支持 C++23、ABI 2 和现有 3.x 头文件，应用无需迁移。

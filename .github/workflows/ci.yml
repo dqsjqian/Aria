@@ -27,6 +27,10 @@ env:
   LLVM_VERSION: "23"
   PYTHON_VERSION: "3.14"
   ARIA_NDK_VERSION: "30.0.16248370"
+  # Only Release is built and published. Sanitizer, fuzz and clang-tidy builds
+  # need symbols and live assertions (thread-ownership checks are compiled out
+  # by NDEBUG), so they use RelWithDebInfo with these flags instead.
+  ARIA_CHECKED_FLAGS: "-O1 -g"
 
 jobs:
   # ────────────────────────────────────────────────────────────────────
@@ -85,7 +89,8 @@ jobs:
       - name: Configure (ASan + UBSan)
         run: |
           cmake -S . -DARIA_BUILD_I18N=ON -DARIA_BUILD_APP=ON -B build/flavors/asan -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=$ARIA_CHECKED_FLAGS" \
             -DARIA_ENABLE_ASAN=ON \
             -DARIA_ENABLE_UBSAN=ON
 
@@ -181,7 +186,7 @@ jobs:
       - name: Configure simulator target
         run: |
           cmake -S . -DARIA_BUILD_I18N=ON -DARIA_BUILD_APP=ON -B build/platforms/uikit-test -G Xcode \
-            -DARIA_DEPENDENCIES_CONFIGURATION=Debug \
+            -DARIA_DEPENDENCIES_CONFIGURATION=Release \
             -DCMAKE_SYSTEM_NAME=iOS \
             -DCMAKE_OSX_SYSROOT=iphonesimulator \
             -DCMAKE_OSX_ARCHITECTURES=$(uname -m) \
@@ -193,8 +198,8 @@ jobs:
 
       - name: Build simulator test targets
         run: |
-          cmake --build build/platforms/uikit-test --config Debug --target test_uikit_conformance
-          cmake --build build/platforms/uikit-test --config Debug --target test_uikit_table_source
+          cmake --build build/platforms/uikit-test --config Release --target test_uikit_conformance
+          cmake --build build/platforms/uikit-test --config Release --target test_uikit_table_source
 
       - name: Run simulator tests
         run: |
@@ -208,12 +213,12 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl spawn "$UDID" \
-            "$PWD/build/platforms/uikit-test/bin/Debug/test_uikit_conformance.app/test_uikit_conformance"
+            "$PWD/build/platforms/uikit-test/bin/Release/test_uikit_conformance.app/test_uikit_conformance"
           # The list/table bridge is a separate binary so a table
           # regression names itself here instead of hiding inside
           # "conformance". Same simulator, same boot.
           xcrun simctl spawn "$UDID" \
-            "$PWD/build/platforms/uikit-test/bin/Debug/test_uikit_table_source.app/test_uikit_table_source"
+            "$PWD/build/platforms/uikit-test/bin/Release/test_uikit_table_source.app/test_uikit_table_source"
 
   # ────────────────────────────────────────────────────────────────────
   # Android — compile both 64-bit ABIs; run native tests on an x86_64
@@ -376,7 +381,8 @@ jobs:
         if: matrix.compiler == 'gcc'
         run: |
           cmake -S . -DARIA_BUILD_I18N=ON -DARIA_BUILD_APP=ON -B build/flavors/asan -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=$ARIA_CHECKED_FLAGS" \
             -DARIA_SANITIZE=asan+ubsan \
             -DARIA_BUILD_HTTP=ON \
             -DARIA_HTTP_ENABLE_TLS=OFF
@@ -486,18 +492,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest -v test_check_bench test_bench_validation test_bench_protocol
 
-      # Qt 6.11+ moved its online repository metadata to per-architecture
-      # Updates.xml files, which the newest aqtinstall (3.3.0) cannot read
-      # ("Failed to locate XML data"). 6.10.3 is the newest Qt it installs;
-      # move this forward when aqtinstall supports the new layout.
+      # The released aqtinstall (3.3.0) cannot read the repository layout of Qt 6.11
+      # and newer, but its main branch can. Drop aqtsource after the next release.
       - name: Install Qt6 (binary)
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.10.3'
+          version: '6.12.1'
           host: windows
           target: desktop
           arch: win64_msvc2022_64
           cache: true
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
       - name: Configure (MSVC, Release)
         shell: pwsh
@@ -554,12 +559,14 @@ jobs:
           $env:PATH = "$ariaPrefix/bin;$env:PATH"
           ctest --test-dir build/flavors/package-http -C Release --no-tests=error --output-on-failure
 
-      - name: Configure (MSVC, Debug ASan)
+      - name: Configure (MSVC, ASan)
         shell: pwsh
         run: |
           cmake -S . -DARIA_BUILD_I18N=ON -DARIA_BUILD_APP=ON -B build/flavors/asan `
             -G "Visual Studio 18 2026" -A x64 -T v145 `
-            -DARIA_DEPENDENCIES_CONFIGURATION=Debug `
+            -DCMAKE_CONFIGURATION_TYPES=RelWithDebInfo `
+            -DARIA_DEPENDENCIES_CONFIGURATION=RelWithDebInfo `
+            "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=/O1 /Ob1 /Zi" `
             -DARIA_ENABLE_ASAN=ON `
             -DARIA_ENABLE_UBSAN=OFF `
             -DARIA_ENABLE_TSAN=OFF `
@@ -569,11 +576,11 @@ jobs:
             -DARIA_BUILD_HTTP=ON `
             -DARIA_HTTP_ENABLE_TLS=OFF
 
-      - name: Build (MSVC, Debug ASan)
+      - name: Build (MSVC, ASan)
         shell: pwsh
-        run: cmake --build build/flavors/asan --config Debug -j
+        run: cmake --build build/flavors/asan --config RelWithDebInfo -j
 
-      - name: Test (MSVC, Debug ASan)
+      - name: Test (MSVC, ASan)
         shell: pwsh
         run: |
           # Use the runtime next to the compiler CMake actually selected,
@@ -589,15 +596,8 @@ jobs:
           if (-not (Test-Path $asanRuntime -PathType Leaf)) {
             throw "MSVC x64 ASan runtime not installed: $asanRuntime"
           }
-          # Debug /MDd also needs the selected VS installation's Debug CRT.
-          $vcRoot = [IO.Path]::GetFullPath((Join-Path $compilerBin "../../../../../.."))
-          $debugCrtDirs = @(Get-ChildItem (Join-Path $vcRoot "Redist/MSVC") -Filter msvcp140d.dll -File -Recurse |
-            Where-Object { $_.DirectoryName -match '[/\\]x64[/\\]' } |
-            Select-Object -ExpandProperty DirectoryName -Unique |
-            Sort-Object -Descending)
-          if ($debugCrtDirs.Count -eq 0) { throw "MSVC x64 Debug CRT not installed" }
-          $env:PATH = (@($compilerBin) + $debugCrtDirs + @($env:PATH)) -join ';'
-          ctest --test-dir build/flavors/asan -C Debug --no-tests=error --output-on-failure
+          $env:PATH = "$compilerBin;$env:PATH"
+          ctest --test-dir build/flavors/asan -C RelWithDebInfo --no-tests=error --output-on-failure
 
   # ────────────────────────────────────────────────────────────────────
   # API reference (Doxygen) — builds the `aria_docs` target so a broken
@@ -727,7 +727,8 @@ jobs:
       - name: Configure (compile_commands.json)
         run: |
           cmake -S . -DARIA_BUILD_I18N=ON -DARIA_BUILD_APP=ON -B build/flavors/tidy -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=$ARIA_CHECKED_FLAGS" \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
       - name: Build (so generated headers/sources exist)

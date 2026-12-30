@@ -1,2 +1,2 @@
-forgedeps @ git+https://github.com/dqsjqian/ForgeDeps.git@v0.4.15
-forgerecipes @ git+https://github.com/dqsjqian/ForgeRecipes.git@v0.1.12
+forgedeps @ git+https://github.com/dqsjqian/ForgeDeps.git@v0.5.0
+forgerecipes @ git+https://github.com/dqsjqian/ForgeRecipes.git@v0.2.0

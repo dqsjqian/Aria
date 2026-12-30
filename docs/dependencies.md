@@ -60,6 +60,33 @@ cmake -S . -B build/flavors/custom -DARIA_BUILD_HTTP=ON -DARIA_DEP_JSON_VERSION=
 
 覆盖版本和缺失的解析结果会写入构建目录下被版本控制忽略的 `dependencies.json`，不改变源文件。这份生效文件绑定源文件的完整指纹；更新原始要求或结果会使旧选择失效。要恢复项目策略和结果，清空缓存中的版本选项，例如 `-DARIA_DEP_JSON_VERSION=`。需要团队共享的版本应通过更新命令写入，不要手改构建缓存。
 
+<a id="packages"></a>
+
+## 使用产物包
+
+从 3.5.1 起，[Release](https://github.com/dqsjqian/Aria/releases) 附带预编译产物包和索引 `packages.json`。下游在 `dependencies.json` 的 `aria` 和 `mira` 条目各加一行，再重新解析：
+
+```json
+"packages": "packages.json"
+```
+
+```sh
+python -m forgedeps resolve --file dependencies.json --update --only aria --only mira
+```
+
+锁文件记录索引的 SHA256，索引再记录每个包的 SHA256。配置时 CMake 逐个说明依赖来自产物包还是源码。每个包都含 `core`、`async`、`runtime`、`binding`、`i18n`、`app` 和下列适配器：
+
+| 包 | 适配器 | 最低系统或工具链 |
+| --- | --- | --- |
+| `macos-arm64-appleclang21` | Qt 6、AppKit、HTTP（TLS） | macOS 13.0，Qt 6.12.1 |
+| `ios-arm64`、`iossimulator-arm64` | UIKit | iOS 15.0 |
+| `android24-arm64` | JNI | Android API 24，NDK r30 |
+| `linux-x64-gcc16` | Qt 6、HTTP（TLS） | glibc 2.41，Qt 6.8.2 |
+| `windows-x64-msvc<版本>` | Qt 6、HTTP（TLS） | 同一 `_MSC_VER`，Qt 6.12.1 |
+| `windows-x64-mingw-ucrt-gcc16` | Qt 6、HTTP（TLS） | MSYS2 UCRT64，Qt 6.12.1 |
+
+Mira 和 OpenSSL 取自 [Mira 的产物包](https://github.com/dqsjqian/Mira/blob/main/docs/dependencies.md#packages)。只发布 Release 静态库；需要共享库，或使用其他编译器、C++ 标准时，自动改用源码。`FORGEDEPS_PACKAGES=off` 始终编译源码，`require` 则在没有可用包时报错。完整规则见 [ForgeDeps 文档](https://github.com/dqsjqian/ForgeDeps/blob/main/docs/PACKAGES.md)。
+
 ## 离线构建与本地源码
 
 `resolve --offline` 要求文件中已有相符的元数据。CMake 的 `-DARIA_DEPENDENCIES_OFFLINE=ON` 还要求源码下载已缓存。共享工作区中必须已有选定的源码与产物。`FORGEDEPS_CACHE_DIR` 仍用于选择 Mira 源码接入和通用拉取函数使用的旧式源码缓存，不会改变共享产物的安装位置。
