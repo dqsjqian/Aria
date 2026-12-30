@@ -93,6 +93,8 @@ jobs:
           update: true
           install: >-
             git
+            make
+            perl
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-gcc
